@@ -1,0 +1,2180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050912">
+<title>龙神星舰 · 终极斗罗同人联机</title>
+<style>
+  /* ========== 基础与主题 ========== */
+  :root{
+    --bg:#04070f;
+    --panel:rgba(10,20,38,.62);
+    --panel-deep:rgba(7,14,28,.8);
+    --line:rgba(140,190,255,.14);
+    --line-strong:rgba(159,216,255,.25);
+    --line-gold:rgba(232,200,126,.26);
+    --ice:#9fd8ff;
+    --ice-deep:#6fb6e8;
+    --silver:#e7f0fb;
+    --text:#d6e3f4;
+    --muted:#8ba1bd;
+    --gold:#e8c87e;
+    --gold-deep:#c9a557;
+    --danger:#ff9a8f;
+    --ok:#8fe3c0;
+    --radius:18px;
+    --font-display:"STZhongsong","Noto Serif SC","Songti SC","SimSun",serif;
+    --font-body:"Segoe UI","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 800px at 15% -10%, rgba(30,70,130,.35), transparent 60%),
+      radial-gradient(900px 700px at 90% 10%, rgba(60,40,110,.22), transparent 65%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:15px;
+    line-height:1.65;
+    overflow-x:hidden;
+  }
+  ::selection{background:rgba(232,200,126,.28);color:#fff}
+  button,input{font-family:inherit;font-size:inherit}
+  button{cursor:pointer}
+  a{color:inherit;text-decoration:none}
+  h1,h2,h3,h4,p,ul{margin:0}
+  ul{padding:0;list-style:none}
+  [hidden]{display:none !important}
+
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(140,190,255,.18);border-radius:99px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(140,190,255,.3)}
+
+  /* ========== 星云与星光（纯 CSS） ========== */
+  .space-bg{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    overflow:hidden;
+    pointer-events:none;
+    background:
+      radial-gradient(ellipse at 50% 120%, rgba(20,50,90,.28), transparent 60%),
+      linear-gradient(180deg, #04070f 0%, #060d1b 55%, #04070f 100%);
+  }
+  .nebula{
+    position:absolute;
+    border-radius:50%;
+    filter:blur(70px);
+    opacity:.55;
+    mix-blend-mode:screen;
+    will-change:transform;
+  }
+  .nebula-a{
+    width:58vw;height:48vw;left:-12vw;top:-8vw;
+    background:radial-gradient(circle at 40% 40%, rgba(50,110,200,.42), rgba(30,60,120,.12) 55%, transparent 72%);
+    animation:nebulaDrift 46s ease-in-out infinite alternate;
+  }
+  .nebula-b{
+    width:50vw;height:44vw;right:-14vw;top:6vh;
+    background:radial-gradient(circle at 55% 45%, rgba(96,70,180,.32), rgba(50,40,110,.1) 55%, transparent 72%);
+    animation:nebulaDrift 58s ease-in-out infinite alternate-reverse;
+  }
+  .nebula-c{
+    width:46vw;height:36vw;left:28vw;bottom:-16vw;
+    background:radial-gradient(circle at 50% 50%, rgba(176,140,70,.16), rgba(120,90,40,.05) 55%, transparent 74%);
+    animation:nebulaDrift 64s ease-in-out infinite alternate;
+  }
+  .starfield{
+    position:absolute;
+    inset:-120px;
+    background-repeat:repeat;
+    pointer-events:none;
+    will-change:transform;
+  }
+  .stars-far{
+    background-image:
+      radial-gradient(1px 1px at 24px 36px, rgba(255,255,255,.85), transparent 100%),
+      radial-gradient(1px 1px at 118px 82px, rgba(207,233,255,.55), transparent 100%),
+      radial-gradient(1.4px 1.4px at 214px 168px, rgba(255,255,255,.7), transparent 100%),
+      radial-gradient(1px 1px at 276px 54px, rgba(159,216,255,.5), transparent 100%),
+      radial-gradient(1px 1px at 44px 208px, rgba(255,255,255,.4), transparent 100%);
+    background-size:320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px;
+    opacity:.38;
+    animation:starDrift 220s linear infinite;
+  }
+  .stars-near{
+    background-image:
+      radial-gradient(1.6px 1.6px at 60px 120px, rgba(255,255,255,.9), transparent 100%),
+      radial-gradient(1.2px 1.2px at 190px 30px, rgba(232,200,126,.55), transparent 100%),
+      radial-gradient(1.8px 1.8px at 250px 230px, rgba(207,233,255,.8), transparent 100%),
+      radial-gradient(1.2px 1.2px at 120px 280px, rgba(255,255,255,.55), transparent 100%);
+    background-size:420px 420px;
+    opacity:.5;
+    animation:starDrift 140s linear infinite, twinkle 7s ease-in-out infinite;
+  }
+  .shooting-star{
+    position:absolute;
+    top:18%;
+    left:75%;
+    width:180px;
+    height:1px;
+    background:linear-gradient(90deg, rgba(255,255,255,0), rgba(207,233,255,.9), rgba(255,255,255,0));
+    transform:rotate(28deg);
+    opacity:0;
+    animation:shoot 17s ease-in-out infinite;
+  }
+  .shooting-star::after{
+    content:"";
+    position:absolute;
+    right:0;top:-1px;
+    width:3px;height:3px;border-radius:50%;
+    background:#fff;
+    box-shadow:0 0 12px 3px rgba(159,216,255,.7);
+  }
+  .grid-veil{
+    position:absolute;inset:0;
+    background-image:linear-gradient(rgba(159,216,255,.035) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(159,216,255,.035) 1px, transparent 1px);
+    background-size:90px 90px;
+    mask-image:radial-gradient(ellipse at 50% 30%, #000 10%, transparent 75%);
+    -webkit-mask-image:radial-gradient(ellipse at 50% 30%, #000 10%, transparent 75%);
+    opacity:.35;
+  }
+  @keyframes nebulaDrift{
+    0%{transform:translate3d(0,0,0) scale(1)}
+    100%{transform:translate3d(4vw,3vh,0) scale(1.08)}
+  }
+  @keyframes starDrift{
+    0%{transform:translate3d(0,0,0)}
+    100%{transform:translate3d(-320px,-320px,0)}
+  }
+  @keyframes twinkle{
+    0%,100%{opacity:.5}
+    50%{opacity:.28}
+  }
+  @keyframes shoot{
+    0%,86%{opacity:0;transform:translate3d(0,0,0) rotate(28deg)}
+    88%{opacity:.9}
+    94%{opacity:0;transform:translate3d(-46vw,26vh,0) rotate(28deg)}
+    100%{opacity:0;transform:translate3d(-46vw,26vh,0) rotate(28deg)}
+  }
+
+  /* ========== 顶栏 ========== */
+  .topbar{
+    position:sticky;
+    top:0;
+    z-index:40;
+    backdrop-filter:blur(18px) saturate(1.2);
+    -webkit-backdrop-filter:blur(18px) saturate(1.2);
+    background:linear-gradient(180deg, rgba(4,9,18,.94), rgba(4,9,18,.76));
+    border-bottom:1px solid var(--line);
+  }
+  .site-header{
+    max-width:1200px;
+    margin:0 auto;
+    padding:16px 24px 12px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:20px;
+  }
+  .brand{display:flex;align-items:center;gap:13px;min-width:0}
+  .brand-sigil{
+    width:36px;height:36px;flex:none;
+    position:relative;
+    display:grid;place-items:center;
+  }
+  .brand-sigil::before{
+    content:"";
+    position:absolute;inset:3px;
+    transform:rotate(45deg);
+    border:1px solid rgba(232,200,126,.55);
+    background:linear-gradient(135deg, rgba(159,216,255,.16), rgba(232,200,126,.08));
+    box-shadow:0 0 18px rgba(159,216,255,.18), inset 0 0 10px rgba(232,200,126,.12);
+  }
+  .brand-sigil i{
+    width:8px;height:8px;
+    transform:rotate(45deg);
+    background:linear-gradient(135deg, #fff, var(--gold));
+    box-shadow:0 0 12px rgba(232,200,126,.8);
+  }
+  .brand-text{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+  .brand-text strong{
+    font-family:var(--font-display);
+    font-size:19px;
+    letter-spacing:.2em;
+    color:#f2f8ff;
+    white-space:nowrap;
+  }
+  .brand-text em{
+    font-style:normal;
+    font-size:10px;
+    letter-spacing:.28em;
+    color:var(--muted);
+    text-transform:uppercase;
+    white-space:nowrap;
+  }
+  .header-side{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+  .ship-chip{
+    display:flex;align-items:center;gap:9px;
+    padding:7px 13px;
+    border:1px solid var(--line-gold);
+    border-radius:99px;
+    background:linear-gradient(135deg, rgba(232,200,126,.08), rgba(159,216,255,.04));
+    font-size:12px;
+    color:var(--muted);
+    letter-spacing:.04em;
+  }
+  .ship-chip b{color:var(--gold);font-weight:600;letter-spacing:.08em}
+  .chip-label{font-size:10px;letter-spacing:.2em}
+  .chip-divider{width:1px;height:12px;background:var(--line-strong)}
+  .online{display:inline-flex;align-items:center;gap:6px;color:var(--ice)}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 7px var(--ok);display:inline-block}
+  .conn{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+  .conn i{width:6px;height:6px;border-radius:50%;background:#7b8798;transition:.3s}
+  .conn.online{color:var(--ok)}
+  .conn.online i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .conn.pending{color:var(--gold)}
+  .conn.pending i{background:var(--gold);box-shadow:0 0 8px var(--gold);animation:pulse 1.4s infinite}
+  .conn.offline{color:var(--danger)}
+  .conn.offline i{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+  /* ========== 导航 ========== */
+  .tabs{
+    max-width:1200px;
+    margin:0 auto;
+    padding:0 16px;
+    display:flex;
+    gap:2px;
+    overflow-x:auto;
+    scrollbar-width:none;
+  }
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    position:relative;
+    flex:none;
+    padding:13px 18px 15px;
+    background:transparent;
+    border:0;
+    color:var(--muted);
+    font-size:13.5px;
+    letter-spacing:.06em;
+    transition:color .25s;
+    white-space:nowrap;
+  }
+  .tab:hover{color:var(--silver)}
+  .tab::after{
+    content:"";
+    position:absolute;
+    left:50%;bottom:-1px;
+    width:0;height:2px;
+    transform:translateX(-50%);
+    background:linear-gradient(90deg, transparent, var(--gold), transparent);
+    transition:width .3s;
+  }
+  .tab.active{color:#fff}
+  .tab.active::after{width:76%}
+  .tab .badge{
+    display:inline-grid;place-items:center;
+    min-width:16px;height:16px;
+    margin-left:6px;
+    padding:0 4px;
+    border-radius:99px;
+    background:var(--gold);
+    color:#1a1408;
+    font-size:10px;
+    font-weight:700;
+    vertical-align:1px;
+  }
+
+  /* ========== 布局与通用组件 ========== */
+  .stage{
+    position:relative;
+    z-index:2;
+    max-width:1200px;
+    margin:0 auto;
+    padding:34px 24px 70px;
+  }
+  .panel{display:none}
+  .panel.active{display:block;animation:fadeUp .45s cubic-bezier(.2,.7,.3,1)}
+  @keyframes fadeUp{
+    from{opacity:0;transform:translateY(12px)}
+    to{opacity:1;transform:none}
+  }
+  .panel-head{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:18px;
+    margin-bottom:24px;
+  }
+  .eyebrow{
+    font-size:10px;
+    letter-spacing:.3em;
+    color:var(--gold);
+    opacity:.85;
+    text-transform:uppercase;
+    margin-bottom:7px;
+  }
+  .panel-head h2{
+    font-family:var(--font-display);
+    font-size:clamp(24px,3vw,32px);
+    font-weight:500;
+    letter-spacing:.1em;
+    color:#f1f7ff;
+    line-height:1.3;
+  }
+  .head-note{font-size:12px;color:var(--muted);letter-spacing:.12em;padding-bottom:6px;white-space:nowrap}
+  .card{
+    background:linear-gradient(160deg, rgba(17,31,54,.72), rgba(7,14,28,.68));
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:0 22px 55px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.04);
+    padding:22px;
+    position:relative;
+  }
+  .card-top{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    margin-bottom:15px;
+  }
+  .card-top h3{font-size:14px;font-weight:600;letter-spacing:.08em;color:var(--silver)}
+  .muted{color:var(--muted);font-size:12px}
+  .stack{display:flex;flex-direction:column;gap:14px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:10px 18px;
+    border-radius:10px;
+    border:1px solid transparent;
+    background:transparent;
+    color:var(--silver);
+    font-size:13px;
+    letter-spacing:.08em;
+    transition:transform .2s, box-shadow .25s, background .25s, border-color .25s, opacity .2s;
+  }
+  .btn:hover{transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn.primary{
+    background:linear-gradient(135deg, #c8e9ff, #8fc9ef 60%, #6fb6e8);
+    color:#06121f;
+    font-weight:600;
+    box-shadow:0 8px 24px rgba(111,182,232,.22);
+  }
+  .btn.primary:hover{box-shadow:0 10px 30px rgba(111,182,232,.34)}
+  .btn.gold{
+    background:linear-gradient(135deg, #f3dda8, #e8c87e 55%, #c9a557);
+    color:#221a08;
+    font-weight:600;
+    box-shadow:0 8px 24px rgba(232,200,126,.18);
+  }
+  .btn.ghost{
+    border-color:var(--line-strong);
+    background:rgba(159,216,255,.04);
+    color:var(--ice);
+  }
+  .btn.ghost:hover{background:rgba(159,216,255,.09)}
+  .btn.small{padding:6px 12px;font-size:11.5px;border-radius:8px}
+  .btn.wide{width:100%}
+  .btn:disabled{
+    opacity:.38;
+    cursor:not-allowed;
+    transform:none !important;
+    box-shadow:none !important;
+  }
+  .pill{
+    display:inline-flex;align-items:center;
+    padding:4px 9px;
+    border-radius:99px;
+    border:1px solid var(--line);
+    font-size:10.5px;
+    letter-spacing:.08em;
+    color:var(--muted);
+    background:rgba(159,216,255,.03);
+  }
+  .pill.gold{color:var(--gold);border-color:var(--line-gold);background:rgba(232,200,126,.06)}
+  .pill.danger{color:var(--danger);border-color:rgba(255,154,143,.3);background:rgba(255,154,143,.07)}
+  .pill.ok{color:var(--ok);border-color:rgba(143,227,192,.28);background:rgba(143,227,192,.06)}
+  .bar{
+    height:7px;
+    border-radius:99px;
+    background:rgba(120,160,210,.12);
+    overflow:hidden;
+    border:1px solid rgba(159,216,255,.05);
+  }
+  .bar > i{
+    display:block;height:100%;
+    border-radius:99px;
+    background:linear-gradient(90deg, var(--ice-deep), #c8e9ff);
+    box-shadow:0 0 12px rgba(159,216,255,.35);
+    transition:width .55s cubic-bezier(.2,.7,.3,1);
+  }
+  .bar.gold > i{background:linear-gradient(90deg, #b08a3e, #f3dda8);box-shadow:0 0 12px rgba(232,200,126,.3)}
+  .bar.silver > i{background:linear-gradient(90deg, #7f93ad, #e7f0fb);box-shadow:0 0 12px rgba(231,240,251,.25)}
+  .bar.danger > i{background:linear-gradient(90deg, #8a4a4a, #ff9a8f);box-shadow:0 0 12px rgba(255,154,143,.3)}
+  .lock{
+    padding:70px 24px;
+    text-align:center;
+    border:1px dashed var(--line);
+    border-radius:var(--radius);
+    background:rgba(7,14,28,.35);
+    color:var(--muted);
+  }
+  .lock b{display:block;color:var(--silver);font-size:16px;margin-bottom:6px;letter-spacing:.08em}
+
+  /* ========== 创建角色 ========== */
+  .create-layout{
+    display:grid;
+    grid-template-columns:1.1fr .9fr;
+    gap:clamp(28px,5vw,64px);
+    align-items:center;
+    padding:14px 0 8px;
+  }
+  .create-intro h1{
+    font-family:var(--font-display);
+    font-size:clamp(30px,4.4vw,48px);
+    font-weight:500;
+    line-height:1.32;
+    letter-spacing:.06em;
+    color:#f4f9ff;
+    margin-bottom:20px;
+  }
+  .create-intro h1::after{
+    content:"";
+    display:block;
+    width:64px;height:1px;
+    margin-top:22px;
+    background:linear-gradient(90deg, var(--gold), transparent);
+  }
+  .create-intro .lead{color:#a9bdd6;font-size:14.5px;line-height:1.9;max-width:560px;margin-bottom:26px}
+  .feature-list{display:grid;gap:12px;margin-bottom:30px;max-width:560px}
+  .feature-list li{
+    display:flex;gap:13px;align-items:flex-start;
+    font-size:13px;color:#9fb4cd;
+    padding:11px 14px;
+    border:1px solid rgba(140,190,255,.09);
+    border-radius:11px;
+    background:linear-gradient(90deg, rgba(159,216,255,.045), transparent);
+  }
+  .feature-list li span{
+    font-family:var(--font-display);
+    color:var(--gold);
+    font-size:11px;
+    letter-spacing:.12em;
+    padding-top:2px;
+  }
+  .disclaimer{font-size:11px;color:#6f829b;letter-spacing:.08em}
+  .create-side{display:flex;flex-direction:column;gap:16px}
+  .create-card{padding:28px}
+  .create-card h2{
+    font-family:var(--font-display);
+    font-size:21px;
+    font-weight:500;
+    letter-spacing:.14em;
+    margin-bottom:6px;
+  }
+  .create-card .sub{font-size:12px;color:var(--muted);margin-bottom:22px}
+  .field{display:block;font-size:11.5px;letter-spacing:.1em;color:#a7bad2;margin-bottom:17px}
+  .field input[type="text"]{width:100%}
+  .field input,.chat-form input{
+    display:block;
+    width:100%;
+    margin-top:8px;
+    padding:11px 13px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:rgba(4,10,20,.6);
+    color:var(--silver);
+    font-size:14px;
+    outline:none;
+    transition:border-color .25s, box-shadow .25s;
+  }
+  .field input:focus,.chat-form input:focus{
+    border-color:rgba(232,200,126,.5);
+    box-shadow:0 0 0 3px rgba(232,200,126,.08);
+  }
+  .field input::placeholder,.chat-form input::placeholder{color:#5d7088}
+  .field small{display:block;margin-top:6px;color:#6f829b;font-size:10.5px;letter-spacing:.02em}
+  .input-row{display:flex;gap:8px;align-items:stretch}
+  .input-row input{margin-top:8px;flex:1}
+  .input-row .btn{margin-top:8px;flex:none}
+  .blood-pick{border:0;padding:0;margin:0 0 20px}
+  .blood-pick legend{font-size:11.5px;letter-spacing:.1em;color:#a7bad2;margin-bottom:9px}
+  .blood-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .blood-pick legend{grid-column:1 / -1}
+  .blood-pick label{cursor:pointer;position:relative}
+  .blood-pick input{position:absolute;opacity:0;pointer-events:none}
+  .blood-pick label span{
+    display:flex;flex-direction:column;gap:2px;
+    padding:9px 10px;
+    border:1px solid var(--line);
+    border-radius:9px;
+    background:rgba(4,10,20,.45);
+    transition:.25s;
+  }
+  .blood-pick label span b{font-size:12.5px;font-weight:600;letter-spacing:.08em;color:var(--text)}
+  .blood-pick label span small{font-size:9.5px;color:var(--muted);letter-spacing:.02em}
+  .blood-pick input:checked + span{
+    border-color:rgba(232,200,126,.55);
+    background:linear-gradient(135deg, rgba(232,200,126,.13), rgba(159,216,255,.05));
+    box-shadow:inset 0 0 18px rgba(232,200,126,.05);
+  }
+  .blood-pick input:checked + span b{color:var(--gold)}
+  .blood-pick input:focus-visible + span{outline:2px solid rgba(159,216,255,.5);outline-offset:2px}
+  .form-hint{font-size:10.5px;color:#677b94;text-align:center;margin-top:13px;letter-spacing:.03em}
+  .boarded-card{padding:28px}
+  .boarded-card h3{font-family:var(--font-display);font-size:22px;font-weight:500;letter-spacing:.12em;margin-bottom:10px}
+  .boarded-card p{font-size:13px;color:#a9bdd6;margin-bottom:18px}
+  .boarded-card .row{gap:8px}
+
+  /* ========== 修炼场 ========== */
+  .cultivate-grid{
+    display:grid;
+    grid-template-columns:410px 1fr;
+    gap:18px;
+    align-items:stretch;
+  }
+  .core-card{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 22px}
+  .core{
+    position:relative;
+    width:min(310px,74vw);
+    aspect-ratio:1;
+    margin:6px auto 20px;
+    display:grid;
+    place-items:center;
+  }
+  .core::before{
+    content:"";
+    position:absolute;inset:8%;
+    border-radius:50%;
+    background:radial-gradient(circle at 50% 45%, rgba(159,216,255,.16), rgba(80,150,230,.05) 55%, transparent 70%);
+    filter:blur(10px);
+  }
+  .halo{
+    position:absolute;inset:-1%;
+    border-radius:50%;
+    background:conic-gradient(from 0deg, transparent 0 58%, rgba(159,216,255,.45) 76%, rgba(232,200,126,.6) 87%, transparent 100%);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+    mask:radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+    animation:spin 20s linear infinite;
+    opacity:.75;
+  }
+  .core-ring{position:absolute;border-radius:50%;border:1px solid rgba(159,216,255,.14);pointer-events:none}
+  .core-ring.r1{inset:3.5%;border-color:rgba(232,200,126,.13);border-style:dashed;animation:spin 90s linear infinite reverse}
+  .core-ring.r2{inset:10%;border-color:rgba(159,216,255,.16)}
+  .core-inner{
+    position:relative;
+    width:63%;
+    aspect-ratio:1;
+    border-radius:50%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:
+      radial-gradient(circle at 50% 32%, rgba(35,65,110,.75), rgba(6,13,26,.94) 70%);
+    border:1px solid rgba(159,216,255,.18);
+    box-shadow:inset 0 0 42px rgba(80,150,230,.14), 0 0 34px rgba(4,8,16,.6);
+    text-align:center;
+    padding:8%;
+  }
+  .core-label{font-size:9.5px;letter-spacing:.32em;color:var(--muted)}
+  .core-inner strong{
+    font-family:var(--font-display);
+    font-size:clamp(26px,4vw,36px);
+    font-weight:500;
+    color:#f4f9ff;
+    letter-spacing:.1em;
+    margin:4px 0 3px;
+    text-shadow:0 0 24px rgba(159,216,255,.35);
+    line-height:1.25;
+  }
+  .core-foot{font-size:10.5px;color:var(--gold);letter-spacing:.06em;margin-bottom:11px}
+  .core-mini-bar{width:70%;height:3px;border-radius:99px;background:rgba(159,216,255,.12);overflow:hidden}
+  .core-mini-bar i{display:block;height:100%;background:linear-gradient(90deg, var(--ice-deep), var(--gold));transition:width .6s}
+  .ring-dot{
+    position:absolute;
+    width:9px;height:9px;
+    margin:-4.5px 0 0 -4.5px;
+    border-radius:50%;
+    background:var(--c);
+    box-shadow:0 0 9px var(--c), 0 0 2px #fff inset;
+    z-index:2;
+  }
+  .core-meta{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:15px}
+  .core-card .mini{font-size:10px;color:#6f829b;text-align:center;margin-top:11px;line-height:1.7}
+  .stat-card{padding:18px 20px}
+  .stat-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .stat-top h3{font-size:12px;font-weight:500;letter-spacing:.14em;color:var(--muted)}
+  .stat-top .rank{
+    font-family:var(--font-display);
+    font-size:18px;
+    letter-spacing:.08em;
+    color:var(--ice);
+  }
+  .stat-top .rank.gold{color:var(--gold)}
+  .stat-foot{display:flex;justify-content:space-between;gap:10px;margin-top:7px;font-size:10.5px;color:#7287a2;letter-spacing:.03em}
+  .stat-foot b{color:var(--muted);font-weight:500}
+  .blood-line{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-bottom:5px;letter-spacing:.06em}
+  .blood-line.gold span{color:var(--gold)}
+  .blood-line.silver span{color:#cfe0f2}
+  .blood-line b{font-weight:500;color:var(--silver);font-size:11px}
+  .blood-line + .bar{margin-bottom:11px}
+  .discord{margin-top:6px;padding-top:13px;border-top:1px solid rgba(140,190,255,.08)}
+  .discord .blood-line span{color:var(--muted)}
+  .blood-tip{font-size:11px;line-height:1.75;color:#8ba1bd;margin-top:11px}
+  .blood-tip strong{color:var(--gold);font-weight:500}
+  .state-tag{
+    display:inline-flex;align-items:center;gap:5px;
+    padding:3px 9px;border-radius:99px;
+    font-size:10px;letter-spacing:.1em;
+    border:1px solid var(--line);
+    color:var(--muted);
+  }
+  .state-tag::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+  .state-tag.calm{color:var(--ice);border-color:rgba(159,216,255,.25)}
+  .state-tag.agitated{color:var(--danger);border-color:rgba(255,154,143,.3);background:rgba(255,154,143,.06)}
+  .state-tag.resonance{color:var(--ok);border-color:rgba(143,227,192,.28);background:rgba(143,227,192,.06)}
+  .mate-list{display:flex;flex-direction:column;gap:8px;max-height:270px;overflow-y:auto;padding-right:2px}
+  .mate{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 10px;
+    border:1px solid rgba(140,190,255,.08);
+    border-radius:10px;
+    background:rgba(4,10,20,.32);
+  }
+  .mate .status{width:5px;height:5px;border-radius:50%;background:#5c6b80;flex:none}
+  .mate .status.on{background:var(--ok);box-shadow:0 0 7px var(--ok)}
+  .mate-main{min-width:0;flex:1}
+  .mate-main b{display:block;font-size:12px;font-weight:500;letter-spacing:.05em;color:var(--silver);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mate-main small{font-size:10px;color:#7388a1;letter-spacing:.02em}
+  .mate .tag{font-size:10px;color:var(--muted);white-space:nowrap;letter-spacing:.05em}
+  .mate .tag.cultivating{color:var(--ice)}
+  .mate.self{border-color:rgba(232,200,126,.2);background:rgba(232,200,126,.04)}
+  .log-list{display:flex;flex-direction:column;gap:9px;max-height:270px;overflow-y:auto;padding-right:3px}
+  .log-list li{
+    display:flex;gap:9px;
+    font-size:11px;
+    line-height:1.65;
+    color:#90a5bf;
+    padding-bottom:9px;
+    border-bottom:1px dashed rgba(140,190,255,.07);
+  }
+  .log-list li:last-child{border-bottom:0;padding-bottom:0}
+  .log-list time{color:#5f738c;font-size:9.5px;flex:none;padding-top:2px;letter-spacing:.04em}
+  .log-list .danger{color:var(--danger)}
+  .log-list .success{color:var(--ok)}
+  .log-list .levelup{color:var(--gold)}
+  .empty-line{font-size:11px;color:#677b94;padding:14px 0;text-align:center}
+
+  /* ========== 委托站 ========== */
+  .active-mission{
+    display:grid;
+    grid-template-columns:1.2fr 1fr auto;
+    gap:22px;
+    align-items:center;
+    margin-bottom:20px;
+    border-color:rgba(232,200,126,.3);
+    background:linear-gradient(120deg, rgba(232,200,126,.09), rgba(10,20,38,.7) 55%);
+  }
+  .active-mission h3{font-family:var(--font-display);font-size:19px;font-weight:500;letter-spacing:.08em;margin:2px 0 3px}
+  .active-mission .muted{font-size:11px}
+  .mission-progress .bar{margin-bottom:7px}
+  .mission-progress span{font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+  .mission-cats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .mission-col{min-width:0}
+  .col-head{
+    display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+    margin:0 2px 11px;
+    padding-bottom:9px;
+    border-bottom:1px solid var(--line);
+  }
+  .col-head h3{font-family:var(--font-display);font-size:15.5px;font-weight:500;letter-spacing:.1em;color:var(--silver)}
+  .col-head span{font-size:9.5px;color:#6f829b;letter-spacing:.06em;white-space:nowrap}
+  .mission-card{
+    padding:16px;
+    border:1px solid var(--line);
+    border-radius:13px;
+    background:linear-gradient(160deg, rgba(17,31,54,.6), rgba(7,14,28,.6));
+    margin-bottom:11px;
+    transition:border-color .25s, transform .25s;
+  }
+  .mission-card:hover{border-color:rgba(232,200,126,.28);transform:translateY(-2px)}
+  .mission-card.locked{opacity:.55}
+  .mission-card.locked:hover{transform:none;border-color:var(--line)}
+  .mission-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+  .tier{
+    font-size:9px;letter-spacing:.16em;
+    color:var(--gold);
+    border:1px solid var(--line-gold);
+    border-radius:4px;
+    padding:1px 5px;
+  }
+  .dur{font-size:9.5px;color:#6f829b;letter-spacing:.06em}
+  .mission-card h4{font-size:13.5px;font-weight:600;letter-spacing:.06em;color:#e8f1fd;margin-bottom:5px}
+  .mission-card > p{font-size:10.5px;line-height:1.7;color:#8499b3;min-height:36px;margin-bottom:10px}
+  .reqs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+  .reqs span{
+    font-size:9.5px;color:#8fa4be;
+    padding:2px 6px;
+    border-radius:4px;
+    background:rgba(159,216,255,.05);
+    border:1px solid rgba(159,216,255,.08);
+    letter-spacing:.02em;
+  }
+  .rewards{display:flex;flex-wrap:wrap;gap:5px 9px;margin-bottom:12px}
+  .rewards span{font-size:10px;color:var(--gold);letter-spacing:.02em}
+  .rewards span::before{content:"◇";font-size:8px;margin-right:3px;opacity:.6}
+  .mission-card .btn{width:100%;padding:7px 10px;font-size:11.5px}
+
+  /* ========== 档案舱 ========== */
+  .archive-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-bottom:18px}
+  .profile-head{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+  .avatar{
+    width:52px;height:52px;flex:none;
+    display:grid;place-items:center;
+    border-radius:14px;
+    border:1px solid var(--line-gold);
+    background:
+      radial-gradient(circle at 35% 30%, rgba(232,200,126,.25), transparent 60%),
+      linear-gradient(135deg, rgba(35,65,110,.8), rgba(8,16,30,.9));
+    font-family:var(--font-display);
+    font-size:23px;
+    color:var(--gold);
+    box-shadow:inset 0 0 20px rgba(232,200,126,.08);
+  }
+  .profile-head h3{font-family:var(--font-display);font-size:21px;font-weight:500;letter-spacing:.1em;line-height:1.3}
+  .profile-head p{font-size:10.5px;color:var(--muted);letter-spacing:.08em}
+  .rank-badge{
+    margin-left:auto;
+    font-family:var(--font-display);
+    font-size:12px;
+    letter-spacing:.08em;
+    color:var(--gold);
+    border:1px solid var(--line-gold);
+    border-radius:99px;
+    padding:5px 12px;
+    background:rgba(232,200,126,.06);
+    white-space:nowrap;
+  }
+  .profile-rows{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:rgba(140,190,255,.08);border:1px solid rgba(140,190,255,.08);border-radius:10px;overflow:hidden}
+  .profile-rows > div{display:flex;flex-direction:column;gap:3px;padding:11px 13px;background:rgba(7,14,28,.85)}
+  .profile-rows span{font-size:9.5px;letter-spacing:.12em;color:#7287a2}
+  .profile-rows b{font-size:12px;font-weight:500;color:var(--silver);letter-spacing:.04em}
+  .soul-rings{margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .ring-label{font-size:10px;letter-spacing:.14em;color:#7287a2}
+  .rings{display:flex;gap:5px;align-items:center;min-height:13px}
+  .soul-ring{
+    width:11px;height:11px;border-radius:50%;
+    border:1px solid var(--c);
+    box-shadow:0 0 8px var(--c), inset 0 0 3px var(--c);
+    background:rgba(255,255,255,.08);
+  }
+  .rings .none{font-size:10px;color:#5f738c}
+  .blood-archive .state-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
+  .blood-archive .state-row h3{font-family:var(--font-display);font-size:16px;font-weight:500;letter-spacing:.1em}
+  .blood-archive .desc{font-size:10.5px;line-height:1.85;color:#8499b3;margin-top:12px;padding-top:11px;border-top:1px solid rgba(140,190,255,.08)}
+  .bag{padding:22px}
+  .seg{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
+  .seg button{
+    background:transparent;border:0;
+    color:var(--muted);
+    font-size:12px;letter-spacing:.08em;
+    padding:9px 16px 11px;
+    position:relative;
+    white-space:nowrap;
+  }
+  .seg button::after{content:"";position:absolute;left:50%;bottom:-1px;width:0;height:2px;background:var(--gold);transition:width .25s;transform:translateX(-50%)}
+  .seg button.active{color:var(--gold)}
+  .seg button.active::after{width:60%}
+  .bag-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);letter-spacing:.04em;margin-bottom:12px}
+  .bone-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:16px}
+  .bone{
+    padding:12px 13px;
+    border:1px solid var(--line);
+    border-left:2px solid var(--bone-color,var(--line));
+    border-radius:9px;
+    background:rgba(4,10,20,.35);
+  }
+  .bone-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}
+  .bone-top b{font-size:12px;font-weight:600;color:var(--silver);letter-spacing:.04em}
+  .bone-top span{font-size:9px;color:var(--bone-color,var(--gold));letter-spacing:.08em}
+  .bone p{font-size:10px;color:#7287a2;margin-bottom:8px}
+  .bone p b{color:var(--ok);font-weight:500}
+  .bone .btn{padding:4px 9px;font-size:10px}
+  .equipped-tag{font-size:9px;color:var(--ok);border:1px solid rgba(143,227,192,.25);border-radius:4px;padding:1px 5px}
+  .forge{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    margin-top:14px;padding:13px 15px;
+    border:1px dashed rgba(232,200,126,.25);
+    border-radius:10px;
+    background:rgba(232,200,126,.035);
+  }
+  .forge b{font-size:12px;letter-spacing:.06em;color:var(--gold);display:block;margin-bottom:2px}
+  .forge p{font-size:10px;color:#7d91aa}
+  .material-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .material{
+    padding:15px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:rgba(4,10,20,.35);
+  }
+  .material span{font-size:9.5px;letter-spacing:.14em;color:#7287a2;display:block;margin-bottom:5px}
+  .material b{font-family:var(--font-display);font-size:25px;font-weight:500;color:var(--ice);letter-spacing:.04em}
+  .material p{font-size:9.5px;color:#677b94;margin-top:4px;line-height:1.6}
+  .spirit-card{display:flex;gap:14px;align-items:center;padding:15px;border:1px solid rgba(159,216,255,.16);border-radius:11px;background:linear-gradient(120deg, rgba(159,216,255,.06), rgba(4,10,20,.2));flex-wrap:wrap}
+  .spirit-orb{
+    width:46px;height:46px;flex:none;border-radius:50%;
+    display:grid;place-items:center;
+    background:radial-gradient(circle at 35% 30%, rgba(207,233,255,.7), rgba(60,120,180,.35) 45%, rgba(5,12,24,.9) 75%);
+    border:1px solid rgba(159,216,255,.35);
+    box-shadow:0 0 20px rgba(111,182,232,.25);
+    font-family:var(--font-display);
+    font-size:17px;color:#f4f9ff;
+  }
+  .spirit-info{flex:1;min-width:160px}
+  .spirit-info b{font-size:13px;font-weight:600;color:var(--silver);letter-spacing:.06em}
+  .spirit-info small{display:block;font-size:10px;color:var(--muted);margin-bottom:7px}
+  .spirit-info .bar{margin-bottom:4px}
+  .spirit-info .num{font-size:9.5px;color:#7287a2}
+  .spirit-card .btn{flex:none}
+
+  /* ========== 通讯频道 ========== */
+  .chat-shell{
+    display:grid;
+    grid-template-columns:290px 1fr;
+    gap:0;
+    padding:0;
+    overflow:hidden;
+    min-height:520px;
+  }
+  .chat-roster{
+    border-right:1px solid var(--line);
+    padding:20px 16px;
+    background:rgba(4,10,20,.3);
+    min-width:0;
+  }
+  .chat-roster .card-top{margin-bottom:13px}
+  .chat-roster .list{display:flex;flex-direction:column;gap:7px;max-height:440px;overflow-y:auto}
+  .roster-row{
+    display:flex;align-items:center;gap:9px;
+    padding:8px 9px;
+    border-radius:8px;
+    border:1px solid transparent;
+    transition:background .2s;
+  }
+  .roster-row:hover{background:rgba(159,216,255,.04)}
+  .roster-row .status{width:5px;height:5px;border-radius:50%;background:#4e5d72;flex:none}
+  .roster-row .status.on{background:var(--ok);box-shadow:0 0 7px var(--ok)}
+  .roster-row .info{min-width:0;flex:1}
+  .roster-row .info b{display:block;font-size:11.5px;font-weight:500;color:var(--silver);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .roster-row .info small{font-size:9.5px;color:#6f829b;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .roster-row .flag{font-size:9px;color:var(--gold);flex:none}
+  .roster-row.off{opacity:.45}
+  .chat-main{display:flex;flex-direction:column;min-width:0}
+  .chat-head{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:15px 20px;
+    border-bottom:1px solid var(--line);
+    background:rgba(4,10,20,.2);
+  }
+  .chat-head h3{font-family:var(--font-display);font-size:16px;font-weight:500;letter-spacing:.1em}
+  .chat-head p{font-size:9.5px;color:#6f829b;letter-spacing:.1em;margin-top:1px}
+  .live{display:flex;align-items:center;gap:6px;font-size:9.5px;letter-spacing:.16em;color:var(--ok)}
+  .live i{width:5px;height:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:pulse 2s infinite}
+  .chat-log{
+    flex:1;
+    padding:18px 20px;
+    overflow-y:auto;
+    display:flex;flex-direction:column;gap:13px;
+    max-height:400px;
+    min-height:330px;
+    scroll-behavior:smooth;
+  }
+  .msg{max-width:82%;align-self:flex-start;animation:msgIn .3s ease}
+  .msg.own{align-self:flex-end}
+  .msg .meta{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:9.5px;color:#6f829b}
+  .msg.own .meta{flex-direction:row-reverse}
+  .msg .meta b{font-size:10.5px;font-weight:500;color:#9fb4cd;letter-spacing:.04em}
+  .msg .meta time{font-size:9px;letter-spacing:.06em;color:#5d7088}
+  .msg p{
+    padding:8px 12px;
+    border-radius:10px;
+    border-top-left-radius:3px;
+    background:rgba(21,38,64,.7);
+    border:1px solid rgba(140,190,255,.1);
+    font-size:12.5px;
+    line-height:1.7;
+    color:#d6e3f4;
+    word-break:break-word;
+  }
+  .msg.own p{
+    border-radius:10px;
+    border-top-right-radius:3px;
+    background:linear-gradient(135deg, rgba(60,110,160,.45), rgba(30,60,100,.4));
+    border-color:rgba(159,216,255,.2);
+    color:#eef7ff;
+  }
+  .msg.system{align-self:center;max-width:90%;text-align:center}
+  .msg.system p{
+    background:transparent;
+    border:0;
+    padding:0;
+    font-size:9.5px;
+    color:#6f829b;
+    letter-spacing:.06em;
+  }
+  .msg.system p::before{content:"· ";color:var(--gold);opacity:.6}
+  @keyframes msgIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  .chat-form{
+    display:flex;gap:9px;
+    padding:13px 16px;
+    border-top:1px solid var(--line);
+    background:rgba(4,10,20,.25);
+  }
+  .chat-form input{margin-top:0;flex:1;padding:10px 13px}
+  .chat-form .btn{padding:9px 20px;flex:none}
+
+  /* ========== 页脚与提示 ========== */
+  .site-footer{
+    position:relative;z-index:2;
+    max-width:1200px;
+    margin:0 auto;
+    padding:0 24px 40px;
+    display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    font-size:10px;color:#5f738c;letter-spacing:.06em;
+    border-top:1px solid rgba(140,190,255,.06);
+    padding-top:18px;
+  }
+  .site-footer span:last-child{color:#4f627a}
+  #toasts{
+    position:fixed;
+    right:20px;bottom:22px;
+    z-index:80;
+    display:flex;flex-direction:column;gap:8px;
+    max-width:min(340px,calc(100vw - 40px));
+    pointer-events:none;
+  }
+  .toast{
+    padding:9px 13px;
+    border-radius:9px;
+    border:1px solid var(--line-strong);
+    background:rgba(8,17,32,.94);
+    color:var(--silver);
+    font-size:11.5px;
+    line-height:1.6;
+    letter-spacing:.03em;
+    box-shadow:0 12px 30px rgba(0,0,0,.4);
+    animation:toastIn .3s ease;
+    backdrop-filter:blur(12px);
+  }
+  .toast.danger{border-color:rgba(255,154,143,.35);color:#ffd5cf}
+  .toast.success{border-color:rgba(143,227,192,.3);color:#d2f7e9}
+  .toast.gold{border-color:var(--line-gold);color:#f3e3ba}
+  .toast.leaving{animation:toastOut .3s ease forwards}
+  @keyframes toastIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+  @keyframes toastOut{to{opacity:0;transform:translateX(14px)}}
+
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ========== 响应式 ========== */
+  @media (max-width:1080px){
+    .cultivate-grid{grid-template-columns:360px 1fr}
+  }
+  @media (max-width:960px){
+    .create-layout{grid-template-columns:1fr;gap:30px}
+    .create-intro h1{max-width:650px}
+    .cultivate-grid{grid-template-columns:1fr}
+    .core-card{padding:24px 18px}
+    .archive-grid{grid-template-columns:1fr}
+    .mission-cats{grid-template-columns:1fr;gap:22px}
+    .mission-card > p{min-height:0}
+    .chat-shell{grid-template-columns:1fr}
+    .chat-roster{border-right:0;border-bottom:1px solid var(--line);padding:16px}
+    .chat-roster .list{flex-direction:row;flex-wrap:wrap;max-height:none}
+    .roster-row{flex:1 1 150px}
+    .chat-log{max-height:360px;min-height:280px}
+    .active-mission{grid-template-columns:1fr;gap:13px}
+  }
+  @media (max-width:720px){
+    .site-header{padding:12px 16px 9px;align-items:center;flex-wrap:wrap;gap:8px 12px}
+    .brand-text strong{font-size:16px}
+    .brand-text em{display:none}
+    .header-side{gap:9px;flex-direction:row;align-items:center;flex-wrap:nowrap;margin-left:auto}
+    .ship-chip{padding:5px 9px;font-size:10px;gap:5px;white-space:nowrap}
+    .ship-chip .chip-label{display:none}
+    .chip-divider{display:none}
+    .conn{font-size:9.5px}
+    .tabs{padding:0 8px}
+    .tab{padding:11px 12px 13px;font-size:12px}
+    .stage{padding:24px 16px 50px}
+    .grid-2{grid-template-columns:1fr}
+    .panel-head{flex-direction:column;align-items:flex-start;gap:7px;margin-bottom:18px}
+    .head-note{padding-bottom:0}
+    .card{padding:17px}
+    .create-card{padding:21px}
+    .profile-rows{grid-template-columns:1fr}
+    .chat-form{padding:10px}
+    .chat-form .btn{padding:9px 13px}
+    .msg{max-width:92%}
+    .site-footer{padding:16px 16px 30px}
+    #toasts{right:12px;bottom:14px}
+  }
+  @media (max-width:430px){
+    .brand-sigil{width:30px;height:30px}
+    .brand-text strong{font-size:15px;letter-spacing:.16em}
+    .tab{padding:10px 6px 12px;font-size:10.5px;letter-spacing:0}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+
+<div class="space-bg" aria-hidden="true">
+  <div class="nebula nebula-a"></div>
+  <div class="nebula nebula-b"></div>
+  <div class="nebula nebula-c"></div>
+  <div class="starfield stars-far"></div>
+  <div class="starfield stars-near"></div>
+  <div class="shooting-star"></div>
+  <div class="grid-veil"></div>
+</div>
+
+<div class="topbar">
+  <header class="site-header">
+    <a class="brand" href="#" data-tab-link="cultivate" aria-label="返回海神湖修炼场">
+      <span class="brand-sigil"><i></i></span>
+      <span class="brand-text">
+        <strong>龙神星舰</strong>
+        <em>ULTIMATE DRAGON · FAN SHIP</em>
+      </span>
+    </a>
+    <div class="header-side">
+      <div class="ship-chip" id="ship-chip" hidden>
+        <span class="chip-label">星舰</span>
+        <b id="ship-id">—</b>
+        <span class="chip-divider"></span>
+        <span class="online"><i class="dot"></i><span id="online-count">0</span> 人在舰</span>
+      </div>
+      <div class="conn pending" id="conn"><i></i><span id="conn-text">连接中</span></div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="主功能导航">
+    <button class="tab active" data-tab="create" role="tab" aria-selected="true">创建角色</button>
+    <button class="tab" data-tab="cultivate" role="tab" aria-selected="false">海神湖修炼场</button>
+    <button class="tab" data-tab="missions" role="tab" aria-selected="false">传灵委托站</button>
+    <button class="tab" data-tab="archive" role="tab" aria-selected="false">魂师档案舱</button>
+    <button class="tab" data-tab="chat" role="tab" aria-selected="false">星舰通讯频道<span class="badge" id="chat-badge" hidden>0</span></button>
+  </nav>
+</div>
+
+<main class="stage">
+
+  <!-- ========== 创建角色 ========== -->
+  <section class="panel active" id="panel-create" role="tabpanel" aria-label="创建角色">
+    <div class="create-layout">
+      <div class="create-intro">
+        <p class="eyebrow">SEA GOD PAVILION · ENLISTMENT</p>
+        <h1>金龙与银龙，<br>在同一具身躯中苏醒。</h1>
+        <p class="lead">
+          史莱克海神阁的登舰序列已经开启。你将以蓝轩宇同舰魂师的身份，
+          在海神湖挂机修炼、在传灵塔承接委托、随星舰驶入龙马星系——
+          与输入相同星舰编号的伙伴，共享同一片深空。
+        </p>
+        <ul class="feature-list">
+          <li><span>01</span>双体系并行：魂力等级与精神力境界各自成长，互不混淆。</li>
+          <li><span>02</span>双脉相斥：金龙与银龙天然排斥，躁动时收益下降，可请同舰魂师安抚。</li>
+          <li><span>03</span>星舰房间：相同编号即同一空间，在线列表与通讯频道实时同步。</li>
+        </ul>
+        <p class="disclaimer">声明：本作品为《终极斗罗》同人创作，非官方。原著设定版权归原作者所有。</p>
+      </div>
+
+      <div class="create-side">
+        <form class="card create-card" id="join-form" autocomplete="off">
+          <h2>登舰登记</h2>
+          <p class="sub">武魂固定为「龙神」，初始魂灵「白秀秀（魔魂大白鲨）」随行。</p>
+
+          <label class="field">魂师名讳
+            <input type="text" id="join-name" maxlength="12" placeholder="例如：蓝轩宇" required>
+          </label>
+
+          <label class="field">星舰编号
+            <span class="input-row">
+              <input type="text" id="join-ship" maxlength="12" placeholder="例如：NOVA-0715" required>
+              <button type="button" class="btn ghost small" id="random-ship">随机</button>
+            </span>
+            <small>输入相同编号的魂师，会进入同一艘星舰空间。</small>
+          </label>
+
+          <fieldset class="blood-pick">
+            <legend>血脉倾向</legend>
+            <label>
+              <input type="radio" name="bloodline" value="balance" checked>
+              <span><b>均衡</b><small>金龙 50 · 银龙 50</small></span>
+            </label>
+            <label>
+              <input type="radio" name="bloodline" value="gold">
+              <span><b>金龙</b><small>金龙 58 · 银龙 42</small></span>
+            </label>
+            <label>
+              <input type="radio" name="bloodline" value="silver">
+              <span><b>银龙</b><small>金龙 42 · 银龙 58</small></span>
+            </label>
+          </fieldset>
+
+          <button class="btn primary wide" type="submit" id="join-btn">登 舰</button>
+          <p class="form-hint">数据仅保存在本局内存中，服务器重启后清空。</p>
+        </form>
+
+        <div class="card boarded-card" id="boarded-card" hidden>
+          <p class="eyebrow">ALREADY ABOARD</p>
+          <h3>你已在星舰之上</h3>
+          <p id="boarded-text"></p>
+          <div class="row">
+            <button class="btn primary" type="button" data-tab-link="cultivate">前往修炼场</button>
+            <button class="btn ghost" type="button" id="leave-btn">离舰重登</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 海神湖修炼场 ========== -->
+  <section class="panel" id="panel-cultivate" role="tabpanel" aria-label="海神湖修炼场">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">SHREK ACADEMY · SEA GOD LAKE</p>
+        <h2>海神湖修炼场</h2>
+      </div>
+      <p class="head-note">史莱克海神阁 · 海神湖</p>
+    </div>
+    <div id="cultivate-body">
+      <div class="lock"><b>尚未登舰</b>先在「创建角色」登记，才能进入海神湖。</div>
+    </div>
+  </section>
+
+  <!-- ========== 传灵委托站 ========== -->
+  <section class="panel" id="panel-missions" role="tabpanel" aria-label="传灵委托站">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">SPIRIT TRANSFER TOWER · COMMISSIONS</p>
+        <h2>传灵委托站</h2>
+      </div>
+      <p class="head-note">传灵塔 · 史莱克学院 · 龙马星系</p>
+    </div>
+    <div id="missions-body">
+      <div class="lock"><b>尚未登舰</b>登舰后即可承接史莱克学院、传灵塔与龙马星系的委托。</div>
+    </div>
+  </section>
+
+  <!-- ========== 魂师档案舱 ========== -->
+  <section class="panel" id="panel-archive" role="tabpanel" aria-label="魂师档案舱">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">SOUL MASTER ARCHIVE · INNER COURT</p>
+        <h2>魂师档案舱</h2>
+      </div>
+      <p class="head-note">史莱克内院 · 身份与随身物</p>
+    </div>
+    <div id="archive-body">
+      <div class="lock"><b>尚未登舰</b>登舰后这里会记录你的武魂、魂环、血脉与魂灵。</div>
+    </div>
+  </section>
+
+  <!-- ========== 星舰通讯频道 ========== -->
+  <section class="panel" id="panel-chat" role="tabpanel" aria-label="星舰通讯频道">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">STARSHIP CHANNEL · OPEN FREQUENCY</p>
+        <h2>星舰通讯频道</h2>
+      </div>
+      <p class="head-note">同一星舰编号 · 实时通讯</p>
+    </div>
+    <div id="chat-body">
+      <div class="lock"><b>尚未登舰</b>输入星舰编号登舰后，才能接入通讯频道。</div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <span>终极斗罗 · 龙神星舰 ｜ 同人联机养成 Demo（非官方）</span>
+  <span>Node.js · Express · WebSocket · 数据仅存内存</span>
+</footer>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================ 常量与工具 ============================ */
+
+  const SAVE_KEY = 'longshen-starship-save-v1';
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || !data.name || !data.shipId) return null;
+      return {
+        name: String(data.name).slice(0, 12),
+        shipId: String(data.shipId).slice(0, 12),
+        bloodline: ['gold', 'silver', 'balance'].includes(data.bloodline) ? data.bloodline : 'balance',
+      };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  const state = {
+    ws: null,
+    conn: 'idle',
+    joined: false,
+    joinPending: false,
+    manualLeave: false,
+    self: null,
+    roster: [],
+    missions: [],
+    ranks: {
+      soul: ['魂士', '魂师', '大魂师', '魂尊', '魂宗', '魂王', '魂帝', '魂圣', '魂斗罗', '封号斗罗', '极限斗罗', '神级'],
+      spirit: ['灵初境', '灵海境', '灵渊境', '灵域境', '灵虚境', '神元境'],
+    },
+    chats: [],
+    log: [],
+    tab: 'create',
+    bagTab: 'bones',
+    unread: 0,
+    saved: loadSave(),
+    reconnectDelay: 1000,
+    reconnectTimer: null,
+  };
+
+  const fmtTime = (ts) => {
+    const d = new Date(ts);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return hh + ':' + mm;
+  };
+
+  const fmtDate = (ts) => {
+    const d = new Date(ts);
+    return d.getMonth() + 1 + '月' + d.getDate() + '日 ' + fmtTime(ts);
+  };
+
+  function toast(text, kind) {
+    const box = $('#toasts');
+    if (!box) return;
+    while (box.children.length >= 3) box.removeChild(box.firstChild);
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.textContent = text;
+    box.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), 320);
+    }, 3600);
+  }
+
+  function pushLog(text, kind) {
+    state.log.unshift({ text, kind: kind || 'info', ts: Date.now() });
+    if (state.log.length > 40) state.log.length = 40;
+  }
+
+  function pct(value, need) {
+    if (!need) return 100;
+    return Math.max(0, Math.min(100, Math.round((value / need) * 100)));
+  }
+
+  function secondsLeft(deadline) {
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  }
+
+  function formatRemain(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return m > 0 ? m + ' 分 ' + String(s).padStart(2, '0') + ' 秒' : s + ' 秒';
+  }
+
+  function saveGame() {
+    if (state.saved) {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state.saved)); } catch (err) { /* 忽略 */ }
+    }
+  }
+
+  /* ============================ 连接与消息 ============================ */
+
+  function setConn(mode, text) {
+    state.conn = mode;
+    const el = $('#conn');
+    el.className = 'conn ' + mode;
+    $('#conn-text').textContent = text;
+  }
+
+  function send(payload) {
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify(payload));
+      return true;
+    }
+    return false;
+  }
+
+  function joinShip(payload) {
+    if (state.joinPending) return;
+    if (!send(Object.assign({ type: 'join' }, payload))) {
+      toast('尚未连接到服务器，请稍候。', 'danger');
+      return;
+    }
+    state.joinPending = true;
+    const btn = $('#join-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '正在接入星舰…'; }
+  }
+
+  function connect() {
+    if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) return;
+    setConn('pending', state.joined ? '重连中' : '连接中');
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let ws;
+    try {
+      ws = new WebSocket(proto + '//' + location.host + '/ws');
+    } catch (err) {
+      scheduleReconnect();
+      return;
+    }
+    state.ws = ws;
+
+    ws.onopen = function () {
+      state.reconnectDelay = 1000;
+      setConn('online', '已连接');
+      if (state.saved && !state.joined && !state.manualLeave) {
+        joinShip(state.saved);
+      }
+    };
+
+    ws.onmessage = function (event) {
+      let msg;
+      try { msg = JSON.parse(event.data); } catch (err) { return; }
+      handleMessage(msg);
+    };
+
+    ws.onclose = function () {
+      setConn('offline', '已断开');
+      state.joinPending = false;
+      const btn = $('#join-btn');
+      if (btn) { btn.disabled = false; btn.textContent = '登 舰'; }
+      if (!state.manualLeave) scheduleReconnect();
+    };
+
+    ws.onerror = function () {
+      try { ws.close(); } catch (err) { /* 忽略 */ }
+    };
+  }
+
+  function scheduleReconnect() {
+    if (state.reconnectTimer) return;
+    const delay = state.reconnectDelay;
+    state.reconnectDelay = Math.min(state.reconnectDelay * 1.6, 8000);
+    setConn('pending', state.joined ? '重连中' : '连接中');
+    state.reconnectTimer = setTimeout(() => {
+      state.reconnectTimer = null;
+      connect();
+    }, delay);
+  }
+
+  function handleMessage(msg) {
+    switch (msg.type) {
+      case 'hello':
+        setConn('online', '已连接');
+        break;
+      case 'welcome':
+        onWelcome(msg);
+        break;
+      case 'state':
+        if (msg.state) {
+          state.self = msg.state;
+          renderAll();
+        }
+        break;
+      case 'room':
+        state.roster = Array.isArray(msg.roster) ? msg.roster : [];
+        if (state.self && typeof msg.onlineCount === 'number') state.self.onlineCount = msg.onlineCount;
+        renderHeader();
+        renderCultivate();
+        renderChatRoster();
+        break;
+      case 'chat':
+        onChatMessage(msg);
+        break;
+      case 'system':
+        onSystemMessage(msg);
+        break;
+      case 'notify':
+        if (msg.kind === 'danger') pushLog(msg.text, 'danger');
+        else if (msg.kind === 'success') pushLog(msg.text, 'success');
+        else if (msg.kind === 'levelup') pushLog(msg.text, 'levelup');
+        else pushLog(msg.text, 'info');
+        toast(msg.text, msg.kind === 'danger' ? 'danger' : msg.kind === 'success' ? 'success' : 'gold');
+        if (state.tab === 'cultivate') renderCultivate();
+        break;
+      case 'error':
+        toast(msg.text, 'danger');
+        state.joinPending = false;
+        const btn = $('#join-btn');
+        if (btn) { btn.disabled = false; btn.textContent = '登 舰'; }
+        break;
+      case 'pong':
+        break;
+      default:
+        break;
+    }
+  }
+
+  function onWelcome(msg) {
+    const firstJoin = !state.joined;
+    state.joined = true;
+    state.joinPending = false;
+    state.self = msg.state;
+    state.roster = Array.isArray(msg.roster) ? msg.roster : [];
+    state.missions = Array.isArray(msg.missions) ? msg.missions : [];
+    if (msg.ranks && Array.isArray(msg.ranks.soul)) state.ranks = msg.ranks;
+    state.chats = Array.isArray(msg.chats) ? msg.chats : [];
+    state.unread = 0;
+    state.saved = {
+      name: msg.state.name,
+      shipId: msg.state.shipId,
+      bloodline: msg.state.bloodlineKey || 'balance',
+    };
+    saveGame();
+
+    const btn = $('#join-btn');
+    if (btn) { btn.disabled = false; btn.textContent = '登 舰'; }
+
+    pushLog('已接入星舰 ' + msg.state.shipId + '，通讯频道同步完成。', 'success');
+    if (firstJoin) {
+      switchTab('cultivate');
+      toast('登舰成功，欢迎来到「' + msg.state.shipId + '」号星舰。', 'gold');
+    } else {
+      toast('已重新接入星舰。', 'success');
+    }
+    renderAll();
+    renderChat();
+  }
+
+  function onChatMessage(msg) {
+    const entry = { kind: 'chat', id: msg.id, name: msg.name, text: msg.text, ts: msg.ts };
+    state.chats.push(entry);
+    if (state.chats.length > 120) state.chats.shift();
+    if (state.tab === 'chat') {
+      appendChatNode(entry);
+      scrollChat();
+    } else if (state.self && msg.id !== state.self.id) {
+      state.unread += 1;
+      renderTabs();
+    }
+  }
+
+  function onSystemMessage(msg) {
+    const entry = { kind: 'system', text: msg.text, ts: msg.ts || Date.now() };
+    state.chats.push(entry);
+    if (state.chats.length > 120) state.chats.shift();
+    if (state.tab === 'chat') {
+      appendChatNode(entry);
+      scrollChat();
+    }
+    if (state.self) pushLog(msg.text, 'info');
+    if (state.tab === 'cultivate') renderCultivate();
+  }
+
+  /* ============================ 渲染：顶栏与导航 ============================ */
+
+  function renderHeader() {
+    const chip = $('#ship-chip');
+    if (state.self) {
+      chip.hidden = false;
+      $('#ship-id').textContent = state.self.shipId;
+      const online = typeof state.self.onlineCount === 'number'
+        ? state.self.onlineCount
+        : state.roster.filter((p) => p.online).length;
+      $('#online-count').textContent = online;
+    } else {
+      chip.hidden = true;
+    }
+  }
+
+  function renderTabs() {
+    $$('#tabs .tab').forEach((btn) => {
+      const active = btn.dataset.tab === state.tab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const badge = $('#chat-badge');
+    if (state.unread > 0) {
+      badge.hidden = false;
+      badge.textContent = state.unread > 9 ? '9+' : String(state.unread);
+    } else {
+      badge.hidden = true;
+    }
+  }
+
+  function switchTab(tab) {
+    if (tab !== 'create' && !state.self) {
+      toast('请先在「创建角色」登舰。', 'gold');
+      return;
+    }
+    state.tab = tab;
+    $$('.panel').forEach((panel) => panel.classList.toggle('active', panel.id === 'panel-' + tab));
+    renderTabs();
+    if (tab === 'chat') {
+      state.unread = 0;
+      renderTabs();
+      renderChat();
+      scrollChat();
+    }
+    if (tab === 'archive') renderArchive();
+    if (tab === 'missions') renderMissions();
+    if (tab === 'cultivate') renderCultivate();
+    if (tab === 'create') renderCreate();
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderTabs();
+    renderCreate();
+    renderCultivate();
+    renderMissions();
+    renderArchive();
+    renderChatRoster();
+  }
+
+  /* ============================ 渲染：创建页 ============================ */
+
+  function renderCreate() {
+    const form = $('#join-form');
+    const boarded = $('#boarded-card');
+    if (state.self) {
+      form.hidden = true;
+      boarded.hidden = false;
+      $('#boarded-text').textContent =
+        '魂师「' + state.self.name + '」正在星舰 ' + state.self.shipId + ' 上。当前魂力「' +
+        state.self.soul.name + '」，精神力「' + state.self.spirit.name + '」。';
+    } else {
+      form.hidden = false;
+      boarded.hidden = true;
+    }
+  }
+
+  /* ============================ 渲染：修炼场 ============================ */
+
+  function bloodStatus(self) {
+    if (self.blood.agitated) return { key: 'agitated', text: '血脉躁动' };
+    if (self.blood.resonance) return { key: 'resonance', text: '两脉共鸣' };
+    return { key: 'calm', text: '血脉平稳' };
+  }
+
+  function renderCultivate() {
+    const box = $('#cultivate-body');
+    const self = state.self;
+    if (!self) {
+      box.innerHTML = '<div class="lock"><b>尚未登舰</b>先在「创建角色」登记，才能进入海神湖。</div>';
+      return;
+    }
+
+    const soul = self.soul;
+    const spirit = self.spirit;
+    const blood = self.blood;
+    const status = bloodStatus(self);
+    const rings = Array.isArray(self.rings) ? self.rings : [];
+    const dots = rings.map((color, i) => {
+      const angle = (Math.PI * 2 * i) / 9 - Math.PI / 2;
+      const x = 50 + Math.cos(angle) * 45;
+      const y = 50 + Math.sin(angle) * 45;
+      return '<span class="ring-dot" style="left:' + x.toFixed(2) + '%;top:' + y.toFixed(2) + '%;--c:' + color + '"></span>';
+    }).join('');
+
+    const agitatedLeft = blood.agitated ? secondsLeft(blood.agitationEndsAt) : 0;
+    const resonanceLeft = blood.resonance ? secondsLeft(blood.buffEndsAt) : 0;
+
+    let bloodTip;
+    if (blood.agitated) {
+      bloodTip = '<strong>两脉相斥，修炼收益降至 40%。</strong>请同舰魂师在下方列表点击「安抚」，为你梳理血脉。' +
+        (agitatedLeft > 0 ? ' 预计还需 ' + agitatedLeft + ' 秒自行平息。' : '');
+    } else if (blood.resonance) {
+      bloodTip = '<strong>共鸣余韵：修炼收益 +25%。</strong>剩余 ' + resonanceLeft + ' 秒。与同舰魂师互相安抚可延长默契。';
+    } else {
+      bloodTip = '金龙王与银龙王维持着微妙平衡。持续修炼会让两脉缓慢偏移，排斥度越高，躁动概率越大。';
+    }
+
+    const mates = state.roster.length ? state.roster : [{
+      id: self.id, name: self.name, soulRank: soul.name, spiritRank: spirit.name,
+      cultivating: self.cultivating, agitated: blood.agitated, online: true,
+    }];
+
+    const mateHtml = mates.map((mate) => {
+      const isSelf = mate.id === self.id;
+      const canCalm = !isSelf && mate.online && mate.agitated;
+      let action;
+      if (isSelf) {
+        action = '<span class="tag">本尊</span>';
+      } else if (canCalm) {
+        action = '<button class="btn gold small" data-action="calm" data-id="' + esc(mate.id) + '">安抚</button>';
+      } else {
+        action = '<span class="tag ' + (mate.cultivating ? 'cultivating' : '') + '">' +
+          (mate.online ? (mate.cultivating ? '修炼中' : '静立') : '离线') + '</span>';
+      }
+      return '<div class="mate' + (isSelf ? ' self' : '') + '">' +
+        '<span class="status ' + (mate.online ? 'on' : '') + '"></span>' +
+        '<div class="mate-main"><b>' + esc(mate.name) + '</b>' +
+        '<small>' + esc(mate.soulRank) + ' · ' + esc(mate.spiritRank) + '</small></div>' +
+        action + '</div>';
+    }).join('');
+
+    const logHtml = state.log.slice(0, 8).map((item) =>
+      '<li><time>' + fmtTime(item.ts) + '</time><span class="' + esc(item.kind) + '">' + esc(item.text) + '</span></li>'
+    ).join('') || '<li class="empty-line">尚无修炼记录。</li>';
+
+    box.innerHTML =
+      '<div class="cultivate-grid">' +
+        '<div class="card core-card">' +
+          '<div class="core">' +
+            '<span class="halo"></span>' +
+            '<span class="core-ring r1"></span>' +
+            '<span class="core-ring r2"></span>' +
+            dots +
+            '<div class="core-inner">' +
+              '<span class="core-label">魂力等级</span>' +
+              '<strong>' + esc(soul.name) + '</strong>' +
+              '<span class="core-foot">' + (soul.max ? '神级圆满' : '下一阶 · ' + esc(soul.next)) + '</span>' +
+              '<div class="core-mini-bar"><i style="width:' + soul.percent + '%"></i></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="core-meta">' +
+            '<span class="pill ' + (self.cultivating ? 'ok' : '') + '">' + (self.cultivating ? '修炼中' : '静立') + '</span>' +
+            '<span class="pill gold">龙神武魂</span>' +
+            '<span class="pill">' + rings.length + ' 道魂环</span>' +
+            '<span class="pill">魂骨 +' + self.boneBonus + '%</span>' +
+          '</div>' +
+          '<button class="btn ' + (self.cultivating ? 'ghost' : 'primary') + ' wide" data-action="cultivate" data-active="' + (self.cultivating ? '0' : '1') + '">' +
+            (self.cultivating ? '停止修炼' : '开始挂机修炼') +
+          '</button>' +
+          '<p class="mini">挂机时每 2 秒结算一次魂力与精神力；血脉躁动时收益降至 40%。</p>' +
+        '</div>' +
+
+        '<div class="stack">' +
+          '<div class="card stat-card">' +
+            '<div class="stat-top"><h3>魂力等级</h3><span class="rank">' + esc(soul.name) + '</span></div>' +
+            '<div class="bar"><i style="width:' + soul.percent + '%"></i></div>' +
+            '<div class="stat-foot"><span>' + (soul.max ? '已至神级' : soul.exp + ' / ' + soul.need + ' · 下一阶 ' + esc(soul.next)) + '</span><b>' + soul.percent + '%</b></div>' +
+          '</div>' +
+          '<div class="card stat-card">' +
+            '<div class="stat-top"><h3>精神力境界</h3><span class="rank gold">' + esc(spirit.name) + '</span></div>' +
+            '<div class="bar gold"><i style="width:' + spirit.percent + '%"></i></div>' +
+            '<div class="stat-foot"><span>' + (spirit.max ? '已至神元境' : spirit.exp + ' / ' + spirit.need + ' · 下一境 ' + esc(spirit.next)) + '</span><b>' + spirit.percent + '%</b></div>' +
+          '</div>' +
+          '<div class="card blood-card">' +
+            '<div class="card-top"><h3>血脉状态</h3><span class="state-tag ' + status.key + '">' + status.text + '</span></div>' +
+            '<div class="blood-line gold"><span>金龙王血脉</span><b>' + blood.gold.toFixed(1) + '%</b></div>' +
+            '<div class="bar gold"><i style="width:' + blood.gold + '%"></i></div>' +
+            '<div class="blood-line silver"><span>银龙王血脉</span><b>' + blood.silver.toFixed(1) + '%</b></div>' +
+            '<div class="bar silver"><i style="width:' + blood.silver + '%"></i></div>' +
+            '<div class="discord">' +
+              '<div class="blood-line"><span>两脉排斥度</span><b>' + blood.discord + ' / 100</b></div>' +
+              '<div class="bar danger"><i style="width:' + blood.discord + '%"></i></div>' +
+            '</div>' +
+            '<p class="blood-tip">' + bloodTip + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="grid-2">' +
+        '<div class="card">' +
+          '<div class="card-top"><h3>同舰魂师</h3><span class="muted">' + state.roster.filter((p) => p.online).length + ' 人在线</span></div>' +
+          '<div class="mate-list">' + mateHtml + '</div>' +
+        '</div>' +
+        '<div class="card">' +
+          '<div class="card-top"><h3>修炼手记</h3><span class="muted">最近 8 条</span></div>' +
+          '<ul class="log-list">' + logHtml + '</ul>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ============================ 渲染：委托站 ============================ */
+
+  function renderMissions() {
+    const box = $('#missions-body');
+    const self = state.self;
+    if (!self) {
+      box.innerHTML = '<div class="lock"><b>尚未登舰</b>登舰后即可承接史莱克学院、传灵塔与龙马星系的委托。</div>';
+      return;
+    }
+
+    const active = self.activeMission;
+    let activeHtml = '';
+    if (active) {
+      const mission = state.missions.find((m) => m.id === active.id);
+      const total = mission ? mission.seconds * 1000 : 1;
+      const remain = Math.max(0, active.endsAt - Date.now());
+      const percent = Math.max(0, Math.min(100, Math.round(((total - remain) / total) * 100)));
+      activeHtml =
+        '<div class="card active-mission">' +
+          '<div><p class="eyebrow">进行中的委托</p><h3>' + esc(active.name) + '</h3>' +
+          '<p class="muted">' + esc(active.category) + ' · ' + (active.done ? '目标已完成' : '正在执行') + '</p></div>' +
+          '<div class="mission-progress"><div class="bar"><i style="width:' + percent + '%"></i></div>' +
+          '<span>' + (active.done ? '可领取奖励' : '剩余 ' + formatRemain(remain)) + '</span></div>' +
+          '<button class="btn gold" data-action="claim" ' + (active.done ? '' : 'disabled') + '>领取奖励</button>' +
+        '</div>';
+    }
+
+    const categories = ['史莱克学院任务', '传灵塔委托', '龙马星系探索'];
+    const catsHtml = categories.map((cat) => {
+      const missions = state.missions.filter((m) => m.category === cat);
+      const cards = missions.map((m) => {
+        const lockedSoul = self.soul.rank < m.soulReq;
+        const lockedSpirit = self.spirit.rank < m.spiritReq;
+        const locked = lockedSoul || lockedSpirit;
+        const busy = Boolean(active);
+        const disabled = locked || busy;
+        let label = '接受委托';
+        if (busy) label = active.id === m.id ? '委托进行中' : '已有委托';
+        else if (locked) label = '尚未达到条件';
+        const rewards = [];
+        rewards.push('本源晶石 +' + m.rewards.crystals);
+        rewards.push('魂骨材料 +' + m.rewards.boneMats);
+        if (m.rewards.essence) rewards.push('魂灵精魄 +' + m.rewards.essence);
+        if (m.rewards.boneChance) rewards.push('魂骨 ' + Math.round(m.rewards.boneChance * 100) + '%');
+        return '<article class="mission-card' + (locked ? ' locked' : '') + '">' +
+          '<div class="mission-top"><span class="tier">T' + m.tier + '</span><span class="dur">' + m.seconds + ' 秒</span></div>' +
+          '<h4>' + esc(m.name) + '</h4>' +
+          '<p>' + esc(m.desc) + '</p>' +
+          '<div class="reqs"><span>魂力 ' + esc(state.ranks.soul[m.soulReq] || '—') + '</span>' +
+          '<span>精神力 ' + esc(state.ranks.spirit[m.spiritReq] || '—') + '</span></div>' +
+          '<div class="rewards">' + rewards.map((r) => '<span>' + esc(r) + '</span>').join('') + '</div>' +
+          '<button class="btn ' + (disabled ? 'ghost' : 'primary') + '" data-action="accept" data-id="' + esc(m.id) + '" ' + (disabled ? 'disabled' : '') + '>' + label + '</button>' +
+        '</article>';
+      }).join('');
+      const scene = missions[0] ? missions[0].scene : '';
+      return '<section class="mission-col">' +
+        '<div class="col-head"><h3>' + cat + '</h3><span>' + esc(scene) + '</span></div>' +
+        cards + '</section>';
+    }).join('');
+
+    box.innerHTML = activeHtml + '<div class="mission-cats">' + catsHtml + '</div>';
+  }
+
+  /* ============================ 渲染：档案舱 ============================ */
+
+  function renderArchive() {
+    const box = $('#archive-body');
+    const self = state.self;
+    if (!self) {
+      box.innerHTML = '<div class="lock"><b>尚未登舰</b>登舰后这里会记录你的武魂、魂环、血脉与魂灵。</div>';
+      return;
+    }
+
+    const status = bloodStatus(self);
+    const rings = Array.isArray(self.rings) ? self.rings : [];
+    const ringsHtml = rings.length
+      ? rings.map((c) => '<span class="soul-ring" style="--c:' + c + '"></span>').join('')
+      : '<span class="none">尚未凝成魂环</span>';
+
+    box.innerHTML =
+      '<div class="archive-grid">' +
+        '<div class="card profile-card">' +
+          '<div class="profile-head">' +
+            '<div class="avatar">龙</div>' +
+            '<div><h3>' + esc(self.name) + '</h3><p>星舰 ' + esc(self.shipId) + ' · 史莱克学院</p></div>' +
+            '<span class="rank-badge">' + esc(self.soul.name) + '</span>' +
+          '</div>' +
+          '<div class="profile-rows">' +
+            '<div><span>武魂</span><b>龙神</b></div>' +
+            '<div><span>血脉倾向</span><b>' + esc(self.bloodlineLabel) + '</b></div>' +
+            '<div><span>魂力等级</span><b>' + esc(self.soul.name) + (self.soul.max ? '' : ' → ' + esc(self.soul.next)) + '</b></div>' +
+            '<div><span>精神力境界</span><b>' + esc(self.spirit.name) + (self.spirit.max ? '' : ' → ' + esc(self.spirit.next)) + '</b></div>' +
+            '<div><span>绑定魂灵</span><b>白秀秀 · 魔魂大白鲨</b></div>' +
+            '<div><span>魂骨加持</span><b>+' + self.boneBonus + '% 修炼效率</b></div>' +
+          '</div>' +
+          '<div class="soul-rings"><span class="ring-label">龙神魂环 · ' + rings.length + ' 道</span><div class="rings">' + ringsHtml + '</div></div>' +
+        '</div>' +
+
+        '<div class="card blood-archive">' +
+          '<div class="state-row"><h3>血脉状态</h3><span class="state-tag ' + status.key + '">' + status.text + '</span></div>' +
+          '<div class="blood-line gold"><span>金龙王血脉</span><b>' + self.blood.gold.toFixed(1) + '%</b></div>' +
+          '<div class="bar gold"><i style="width:' + self.blood.gold + '%"></i></div>' +
+          '<div class="blood-line silver"><span>银龙王血脉</span><b>' + self.blood.silver.toFixed(1) + '%</b></div>' +
+          '<div class="bar silver"><i style="width:' + self.blood.silver + '%"></i></div>' +
+          '<div class="discord">' +
+            '<div class="blood-line"><span>两脉排斥度</span><b>' + self.blood.discord + ' / 100</b></div>' +
+            '<div class="bar danger"><i style="width:' + self.blood.discord + '%"></i></div>' +
+          '</div>' +
+          '<p class="desc">金龙王与银龙王血脉天生相斥。修炼时排斥度会缓慢累积，躁动期间魂力与精神力收益降至 40%。同星舰魂师可为你安抚血脉，双方获得 25 秒共鸣。' +
+          '当前累计修炼 ' + Math.floor(self.stats.cultivateSeconds / 60) + ' 分钟，完成委托 ' + self.stats.missions + ' 次。</p>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="card bag">' +
+        '<div class="card-top"><h3>随身背包</h3><span class="muted">本源晶石 ' + self.inventory.crystals + ' · 魂骨材料 ' + self.inventory.boneMats + ' · 魂灵精魄 ' + self.inventory.essence + '</span></div>' +
+        '<div class="seg" role="tablist">' +
+          '<button data-action="bag" data-bag="bones" class="' + (state.bagTab === 'bones' ? 'active' : '') + '">魂骨</button>' +
+          '<button data-action="bag" data-bag="materials" class="' + (state.bagTab === 'materials' ? 'active' : '') + '">本源材料</button>' +
+          '<button data-action="bag" data-bag="spirits" class="' + (state.bagTab === 'spirits' ? 'active' : '') + '">契约魂灵</button>' +
+        '</div>' +
+        '<div id="bag-body">' + renderBag(self) + '</div>' +
+      '</div>';
+  }
+
+  function renderBag(self) {
+    if (state.bagTab === 'materials') {
+      return '<div class="material-grid">' +
+        '<div class="material"><span>本源晶石</span><b>' + self.inventory.crystals + '</b><p>龙马星系矿脉凝结的本源结晶，可用于锻造魂骨。</p></div>' +
+        '<div class="material"><span>魂骨材料</span><b>' + self.inventory.boneMats + '</b><p>从古战场与委托中收集的魂骨原胚。</p></div>' +
+        '<div class="material"><span>魂灵精魄</span><b>' + self.inventory.essence + '</b><p>传灵塔凝练的魂灵精魄，可滋养契约魂灵。</p></div>' +
+        '</div>';
+    }
+
+    if (state.bagTab === 'spirits') {
+      const spirit = self.inventory.spirits[0];
+      if (!spirit) return '<p class="empty-line">暂无契约魂灵。</p>';
+      return '<div class="spirit-card">' +
+        '<div class="spirit-orb">秀</div>' +
+        '<div class="spirit-info">' +
+          '<b>' + esc(spirit.name) + ' · ' + esc(spirit.species) + '</b>' +
+          '<small>龙神武魂绑定魂灵 · 亲密度</small>' +
+          '<div class="bar"><i style="width:' + spirit.intimacy + '%"></i></div>' +
+          '<span class="num">' + spirit.intimacy + ' / 100</span>' +
+        '</div>' +
+        '<button class="btn ghost small" data-action="feed">喂养 · 2 精魄</button>' +
+      '</div>' +
+      '<p class="mini" style="margin-top:10px;color:#6f829b;font-size:10px;line-height:1.7">喂养消耗 2 枚魂灵精魄，亲密度 +4，并获得少量精神力淬炼。</p>';
+    }
+
+    const bones = self.inventory.bones;
+    const equipped = bones.filter((b) => b.equipped).length;
+    const boneHtml = bones.length
+      ? bones.map((bone) =>
+          '<div class="bone" style="--bone-color:' + bone.color + '">' +
+            '<div class="bone-top"><b>' + esc(bone.quality) + '·' + esc(bone.name) + '</b>' +
+            '<span>' + (bone.equipped ? '<i class="equipped-tag">已融合</i>' : '魂骨') + '</span></div>' +
+            '<p>修炼效率 <b>+' + bone.bonus + '%</b></p>' +
+            '<button class="btn ghost" data-action="bone" data-id="' + esc(bone.id) + '">' + (bone.equipped ? '卸下' : '融合') + '</button>' +
+          '</div>'
+        ).join('')
+      : '<p class="empty-line">尚未获得魂骨，可在委托中获取，或消耗材料锻造。</p>';
+
+    return '<div class="bag-head"><span>已融合 ' + equipped + ' / 6 枚</span><span>每枚魂骨提供独立修炼效率加成</span></div>' +
+      '<div class="bone-grid">' + boneHtml + '</div>' +
+      '<div class="forge">' +
+        '<div><b>魂骨锻造</b><p>消耗 18 魂骨材料与 10 本源晶石，锻造一枚随机魂骨。</p></div>' +
+        '<button class="btn gold small" data-action="forge" ' + (self.inventory.boneMats < 18 || self.inventory.crystals < 10 ? 'disabled' : '') + '>锻造魂骨</button>' +
+      '</div>';
+  }
+
+  /* ============================ 渲染：通讯频道 ============================ */
+
+  function renderChatBody() {
+    const box = $('#chat-body');
+    if (!state.self) {
+      box.innerHTML = '<div class="lock"><b>尚未登舰</b>输入星舰编号登舰后，才能接入通讯频道。</div>';
+      return;
+    }
+    if ($('#chat-log')) {
+      renderChatRoster();
+      return;
+    }
+    box.innerHTML =
+      '<div class="card chat-shell">' +
+        '<aside class="chat-roster">' +
+          '<div class="card-top"><h3>在线魂师</h3><span class="muted" id="roster-count">' + state.roster.filter((p) => p.online).length + ' / ' + state.roster.length + '</span></div>' +
+          '<div class="list" id="chat-roster-list"></div>' +
+        '</aside>' +
+        '<div class="chat-main">' +
+          '<div class="chat-head">' +
+            '<div><h3>星舰通讯频道</h3><p>' + esc(state.self.shipId) + ' · 全体频道</p></div>' +
+            '<span class="live"><i></i>实时</span>' +
+          '</div>' +
+          '<div class="chat-log" id="chat-log"></div>' +
+          '<form class="chat-form" id="chat-form" autocomplete="off">' +
+            '<input type="text" id="chat-input" maxlength="120" placeholder="向同舰魂师发送讯息…">' +
+            '<button class="btn primary" type="submit">发送</button>' +
+          '</form>' +
+        '</div>' +
+      '</div>';
+    renderChatRoster();
+    renderChat();
+  }
+
+  function renderChatRoster() {
+    const list = $('#chat-roster-list');
+    if (!list) return;
+    const count = $('#roster-count');
+    if (count) count.textContent = state.roster.filter((p) => p.online).length + ' / ' + state.roster.length;
+    if (!state.roster.length) {
+      list.innerHTML = '<p class="empty-line">暂无同舰魂师。</p>';
+      return;
+    }
+    list.innerHTML = state.roster.map((p) => {
+      const self = state.self && p.id === state.self.id;
+      return '<div class="roster-row' + (p.online ? '' : ' off') + '">' +
+        '<span class="status ' + (p.online ? 'on' : '') + '"></span>' +
+        '<div class="info"><b>' + esc(p.name) + (self ? ' · 本尊' : '') + '</b>' +
+        '<small>' + esc(p.soulRank) + ' · ' + esc(p.spiritRank) + '</small></div>' +
+        (p.agitated ? '<span class="flag">躁动</span>' : p.cultivating && p.online ? '<span class="flag">修炼</span>' : '') +
+      '</div>';
+    }).join('');
+  }
+
+  function createChatNode(entry) {
+    if (entry.kind === 'system') {
+      const wrap = document.createElement('div');
+      wrap.className = 'msg system';
+      const p = document.createElement('p');
+      p.textContent = entry.text;
+      wrap.appendChild(p);
+      return wrap;
+    }
+    const self = state.self;
+    const own = self && entry.id === self.id;
+    const wrap = document.createElement('div');
+    wrap.className = 'msg' + (own ? ' own' : '');
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const name = document.createElement('b');
+    name.textContent = entry.name + (own ? '（你）' : '');
+    const time = document.createElement('time');
+    time.textContent = fmtTime(entry.ts);
+    meta.appendChild(name);
+    meta.appendChild(time);
+    const p = document.createElement('p');
+    p.textContent = entry.text;
+    wrap.appendChild(meta);
+    wrap.appendChild(p);
+    return wrap;
+  }
+
+  function appendChatNode(entry) {
+    const log = $('#chat-log');
+    if (!log) return;
+    log.appendChild(createChatNode(entry));
+    while (log.children.length > 200) log.removeChild(log.firstChild);
+  }
+
+  function renderChat() {
+    renderChatBody();
+    const log = $('#chat-log');
+    if (!log) return;
+    log.innerHTML = '';
+    state.chats.forEach((entry) => log.appendChild(createChatNode(entry)));
+    if (!state.chats.length) {
+      const tip = document.createElement('div');
+      tip.className = 'msg system';
+      const p = document.createElement('p');
+      p.textContent = '频道安静，向同舰魂师打个招呼吧。';
+      tip.appendChild(p);
+      log.appendChild(tip);
+    }
+    scrollChat();
+  }
+
+  function scrollChat() {
+    const log = $('#chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  /* ============================ 事件绑定 ============================ */
+
+  document.addEventListener('click', function (event) {
+    const tabBtn = event.target.closest('#tabs .tab');
+    if (tabBtn) {
+      switchTab(tabBtn.dataset.tab);
+      return;
+    }
+    const link = event.target.closest('[data-tab-link]');
+    if (link) {
+      event.preventDefault();
+      switchTab(link.dataset.tabLink);
+      return;
+    }
+    const actionEl = event.target.closest('[data-action]');
+    if (!actionEl) return;
+    const action = actionEl.dataset.action;
+
+    if (!state.self) {
+      toast('请先登舰。', 'gold');
+      return;
+    }
+
+    if (action === 'cultivate') {
+      const active = actionEl.dataset.active === '1';
+      if (send({ type: 'cultivate', active })) {
+        actionEl.disabled = true;
+      } else {
+        toast('连接已断开，正在重连…', 'danger');
+      }
+      return;
+    }
+
+    if (action === 'calm') {
+      if (send({ type: 'calm', targetId: actionEl.dataset.id })) {
+        actionEl.disabled = true;
+      }
+      return;
+    }
+
+    if (action === 'accept') {
+      if (send({ type: 'acceptMission', missionId: actionEl.dataset.id })) {
+        actionEl.disabled = true;
+      }
+      return;
+    }
+
+    if (action === 'claim') {
+      send({ type: 'claimMission' });
+      return;
+    }
+
+    if (action === 'bag') {
+      state.bagTab = actionEl.dataset.bag;
+      renderArchive();
+      return;
+    }
+
+    if (action === 'bone') {
+      send({ type: 'toggleBone', boneId: actionEl.dataset.id });
+      return;
+    }
+
+    if (action === 'forge') {
+      send({ type: 'forgeBone' });
+      return;
+    }
+
+    if (action === 'feed') {
+      send({ type: 'feedSpirit' });
+      return;
+    }
+  });
+
+  document.addEventListener('submit', function (event) {
+    if (event.target.id === 'join-form') {
+      event.preventDefault();
+      const name = $('#join-name').value.trim();
+      const shipId = $('#join-ship').value.trim();
+      if (!name || !shipId) {
+        toast('请填写魂师名讳与星舰编号。', 'danger');
+        return;
+      }
+      if (!/^[\w\u4e00-\u9fa5-]{1,12}$/.test(shipId)) {
+        toast('星舰编号仅支持汉字、字母、数字、下划线与短横线。', 'danger');
+        return;
+      }
+      const picked = document.querySelector('input[name="bloodline"]:checked');
+      const payload = {
+        name: name.slice(0, 12),
+        shipId: shipId.toUpperCase().slice(0, 12),
+        bloodline: picked ? picked.value : 'balance',
+      };
+      state.saved = payload;
+      saveGame();
+      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+        joinShip(payload);
+      } else {
+        connect();
+        // 连接建立后由 onopen 自动发送
+      }
+      return;
+    }
+
+    if (event.target.id === 'chat-form') {
+      event.preventDefault();
+      if (!state.self) {
+        toast('请先登舰。', 'gold');
+        return;
+      }
+      const input = $('#chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!send({ type: 'chat', text })) {
+        toast('连接已断开，正在重连…', 'danger');
+        return;
+      }
+      input.value = '';
+      input.focus();
+    }
+  });
+
+  $('#random-ship').addEventListener('click', function () {
+    const num = String(Math.floor(1000 + Math.random() * 9000));
+    $('#join-ship').value = 'NOVA-' + num;
+  });
+
+  $('#leave-btn').addEventListener('click', function () {
+    if (!window.confirm('离舰后本局角色会从星舰移除，确认离舰？')) return;
+    send({ type: 'leave' });
+    state.manualLeave = true;
+    state.joined = false;
+    state.joinPending = false;
+    state.self = null;
+    state.roster = [];
+    state.chats = [];
+    state.log = [];
+    state.unread = 0;
+    state.saved = null;
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* 忽略 */ }
+    try { if (state.ws) state.ws.close(); } catch (err) { /* 忽略 */ }
+    renderAll();
+    renderChatBody();
+    switchTab('create');
+    toast('已离舰，可重新登记。', 'gold');
+    setTimeout(function () {
+      state.manualLeave = false;
+      connect();
+    }, 600);
+  });
+
+  // 初始化表单
+  if (state.saved) {
+    $('#join-name').value = state.saved.name;
+    $('#join-ship').value = state.saved.shipId;
+    const picked = document.querySelector('input[name="bloodline"][value="' + state.saved.bloodline + '"]');
+    if (picked) picked.checked = true;
+  }
+
+  // 初始化界面
+  renderTabs();
+  renderCreate();
+  renderHeader();
+  connect();
+
+  // 每秒刷新一次倒计时文本（不重绘整页）
+  setInterval(function () {
+    if (state.tab !== 'cultivate' || !state.self) return;
+    const self = state.self;
+    const tag = $('.blood-card .state-tag');
+    if (!tag) return;
+    if (self.blood.agitated) {
+      const left = secondsLeft(self.blood.agitationEndsAt);
+      if (tag.textContent !== '血脉躁动') tag.textContent = '血脉躁动';
+      const tip = $('.blood-tip');
+      if (tip) {
+        tip.innerHTML = '<strong>两脉相斥，修炼收益降至 40%。</strong>请同舰魂师在下方列表点击「安抚」，为你梳理血脉。' +
+          (left > 0 ? ' 预计还需 ' + left + ' 秒自行平息。' : '');
+      }
+    }
+  }, 1000);
+})();
+</script>
+</body>
+</html>
