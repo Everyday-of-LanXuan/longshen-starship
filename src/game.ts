@@ -37,7 +37,7 @@ import type {
   Rng,
 } from './schema.ts';
 
-/** 原版 setInterval 的结算周期。回放必须按整步推进，否则升级清空经验会改变结果。 */
+/** 原版主循环的结算周期。回放必须按整步推进，否则升级清空经验会改变结果。 */
 export const TICK_MS = 2000;
 /** 单个 tick 的秒数。 */
 export const TICK_SECONDS = TICK_MS / 1000;
