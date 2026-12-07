@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "longshen-starship",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // 静态资源全部走 Assets；只有 /ws 与 /api/* 进入 Worker。
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/ws", "/api/*"]
+  },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "SHIP", "class_name": "Ship" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+
+  // 免费层只支持 SQLite-backed DO。
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Ship", "Registry"]
+    }
+  ],
+
+  "observability": {
+    "enabled": true
+  }
+}

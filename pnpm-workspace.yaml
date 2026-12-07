@@ -1,0 +1,9 @@
+# workerd / esbuild 需要执行安装脚本编译原生二进制（wrangler dev / deploy 依赖）。
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+minimumReleaseAgeExclude:
+  - '@cloudflare/workers-utils@0.62.0'
+  - miniflare@5.20261203.0-beta
+  - wrangler@4.171.1
