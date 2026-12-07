@@ -216,3 +216,8 @@ export const FEED_SPIRIT_EXP = 30;
 export const CALM_COOLDOWN_MS = 12_000;
 export const CALM_BUFF_MS = 25_000;
 export const CALM_TARGET_STABLE_MS = 15_000;
+
+/** 房间聊天记录保留条数（server.js 原值）。 */
+export const CHAT_LIMIT = 100;
+/** 登舰时回放的聊天条数（server.js 原值）。 */
+export const ROOM_CHAT_HISTORY = 40;

@@ -296,9 +296,15 @@ export function settle(
   return { changed: true, events };
 }
 
+export interface PlayerSettleResult {
+  readonly player: PlayerRecord;
+  readonly events: GameEvent[];
+}
+
 export interface SweepResult {
   readonly changed: readonly PlayerRecord[];
-  readonly events: readonly GameEvent[];
+  /** 每个发生变化的玩家各自的结算事件（通知要定向发给本人）。 */
+  readonly perPlayer: readonly PlayerSettleResult[];
 }
 
 /** 结算整艘星舰的所有玩家（任意玩家上线时调用）。 */
@@ -308,13 +314,15 @@ export function settleAll(
   rng: Rng,
 ): SweepResult {
   const changed: PlayerRecord[] = [];
-  const events: GameEvent[] = [];
+  const perPlayer: PlayerSettleResult[] = [];
   for (const p of players) {
     const result = settle(p, now, rng);
-    if (result.changed) changed.push(p);
-    events.push(...result.events);
+    if (result.changed) {
+      changed.push(p);
+      perPlayer.push({ player: p, events: result.events });
+    }
   }
-  return { changed, events };
+  return { changed, perPlayer };
 }
 
 /* ============================ 魂骨 ============================ */

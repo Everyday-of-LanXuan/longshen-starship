@@ -1,28 +1,54 @@
-/**
- * Worker 入口：只处理 /ws 与 /api/*，其余请求交给静态资源（public/）。
- */
+import { Registry } from './registry.ts';
+import { sanitizeShipId, Ship } from './ship.ts';
+
+export interface Env {
+  ASSETS: Fetcher;
+  // 不带类型参数：Ship / Registry 是 fetch 风格的 DO，不是 RPC 品牌类
+  SHIP: DurableObjectNamespace;
+  REGISTRY: DurableObjectNamespace;
+}
+
+const SHIP_PARAM = 'ship';
+
+/** 从查询串取星舰编号；非法或缺失返回 null。 */
+function shipIdFrom(url: URL): string | null {
+  const raw = url.searchParams.get(SHIP_PARAM);
+  if (!raw) return null;
+  const id = sanitizeShipId(raw);
+  return id || null;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname === '/api/healthz') {
-      return Response.json({ ok: true, rooms: 0, players: 0 });
+    if (url.pathname === '/ws') {
+      const shipId = shipIdFrom(url);
+      if (!shipId) return new Response('缺少星舰编号', { status: 400 });
+      if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+        return new Response('需要 WebSocket 升级', { status: 426 });
+      }
+      const stub = env.SHIP.get(env.SHIP.idFromName(shipId));
+      return stub.fetch(request);
     }
 
-    if (url.pathname === '/ws') {
-      return new Response('WebSocket endpoint not ready', { status: 501 });
+    if (url.pathname.startsWith('/api/')) {
+      if (url.pathname === '/api/healthz') {
+        const stub = env.REGISTRY.get(env.REGISTRY.idFromName('global'));
+        const res = await stub.fetch('https://registry.internal/healthz');
+        return new Response(res.body, {
+          status: res.status,
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        });
+      }
+      const shipId = shipIdFrom(url);
+      if (!shipId) return Response.json({ ok: false, error: '缺少星舰编号' }, { status: 400 });
+      const stub = env.SHIP.get(env.SHIP.idFromName(shipId));
+      return stub.fetch(request);
     }
 
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
 
-export interface Env {
-  ASSETS: Fetcher;
-  SHIP: DurableObjectNamespace;
-  REGISTRY: DurableObjectNamespace;
-}
-
-// 占位导出，保证 wrangler 能解析 DO 类；阶段 3 起由 src/ship.ts 与 src/registry.ts 提供实现。
-export { Ship } from './ship.ts';
-export { Registry } from './registry.ts';
+export { Registry, Ship };
