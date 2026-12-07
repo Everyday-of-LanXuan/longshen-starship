@@ -1,4 +1,5 @@
 {
+  // Workers 生产代码：只认 Workers 运行时类型，不引入 Node 类型。
   "compilerOptions": {
     "target": "esnext",
     "module": "esnext",
@@ -22,5 +23,5 @@
     "noUncheckedSideEffectImports": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts"]
 }
