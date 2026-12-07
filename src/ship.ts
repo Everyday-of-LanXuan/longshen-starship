@@ -13,6 +13,7 @@ import {
   findMission,
   forgeBone,
   makeActiveMission,
+  STALE_AFTER_MS,
   makePlayer,
   settle,
   settleAll,
@@ -272,11 +273,20 @@ export class Ship implements DurableObject {
       };
     }
 
-    const sweep = settleAll(all, now, this.rng);
-    for (const p of sweep.changed) p.lastSeenAt = now;
+    // 先清掉久未登录的记录，再结算：避免为已经要删除的角色白算一遍
+    const stale = all.filter((p) => now - p.lastSeenAt > STALE_AFTER_MS);
+    const alive = all.filter((p) => now - p.lastSeenAt <= STALE_AFTER_MS);
+    if (stale.length) {
+      await Promise.all(stale.map((p) => this.ctx.storage.delete(playerKey(p.name))));
+    }
+
+    const sweep = settleAll(alive, now, this.rng);
+    // 只刷新变动的玩家，且不动 lastSeenAt —— 那是「最后一次上线」的语义，
+    // 由本人登舰/操作/断开时写入；这里刷新它会让陈旧清理永远失效。
     await Promise.all(sweep.changed.map((p) => this.savePlayer(p)));
+
     let player: PlayerRecord;
-    if (existing) {
+    if (existing && now - existing.lastSeenAt <= STALE_AFTER_MS) {
       player = existing;
       player.lastSeenAt = now;
       if (!player.token) player.token = crypto.randomUUID();
@@ -300,7 +310,7 @@ export class Ship implements DurableObject {
 
     const onlineCount = online.size + (online.has(name) ? 0 : 1);
     const roster = sortRoster(
-      all
+      alive
         .filter((p) => p.name !== player.name)
         .map((p) => rosterEntry(p, online.has(p.name), now))
         .concat(rosterEntry(player, true, now)),
