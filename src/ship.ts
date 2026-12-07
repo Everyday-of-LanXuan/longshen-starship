@@ -160,6 +160,9 @@ export class Ship implements DurableObject {
         return;
       }
       this.flush(result.outbound);
+      // doJoin 内算 roster 时本连接还没挂 attachment，
+      // 这里补一次广播，让同舰其他人立刻看到新上来的人
+      this.flush(await this.enqueue(() => this.roomBroadcast()));
       return;
     }
 
@@ -257,15 +260,16 @@ export class Ship implements DurableObject {
     const existing = all.find((p) => p.name === name) ?? null;
     const online = this.onlineNames();
 
+    // 先验凭证：错 token 一律视作冒名，而不是「同名在线」
+    if (existing?.token && msg.token !== undefined && msg.token !== existing.token) {
+      return { status: 403, body: { ok: false, error: '该名讳已被其他魂师使用。' }, outbound: [] };
+    }
     if (viaWebSocket && online.has(name)) {
       return {
         status: 409,
         body: { ok: false, error: '该星舰内已有同名魂师在线，请更换名讳。' },
         outbound: [],
       };
-    }
-    if (existing?.token && msg.token !== undefined && msg.token !== existing.token) {
-      return { status: 403, body: { ok: false, error: '该名讳已被其他魂师使用。' }, outbound: [] };
     }
 
     const sweep = settleAll(all, now, this.rng);

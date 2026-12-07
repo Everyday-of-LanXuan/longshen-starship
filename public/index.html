@@ -1235,6 +1235,7 @@
         name: String(data.name).slice(0, 12),
         shipId: String(data.shipId).slice(0, 12),
         bloodline: ['gold', 'silver', 'balance'].includes(data.bloodline) ? data.bloodline : 'balance',
+        token: typeof data.token === 'string' ? data.token : '',
       };
     } catch (err) {
       return null;
@@ -1246,6 +1247,9 @@
     conn: 'idle',
     joined: false,
     joinPending: false,
+    shipId: '',
+    wsShip: '',
+    token: '',
     manualLeave: false,
     self: null,
     roster: [],
@@ -1336,7 +1340,9 @@
 
   function joinShip(payload) {
     if (state.joinPending) return;
-    if (!send(Object.assign({ type: 'join' }, payload))) {
+    const outbound = Object.assign({ type: 'join' }, payload);
+    if (state.token) outbound.token = state.token;
+    if (!send(outbound)) {
       toast('尚未连接到服务器，请稍候。', 'danger');
       return;
     }
@@ -1345,23 +1351,33 @@
     if (btn) { btn.disabled = true; btn.textContent = '正在接入星舰…'; }
   }
 
-  function connect() {
-    if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) return;
+  function connect(shipId) {
+    if (shipId) state.shipId = shipId;
+    const ship = state.shipId || (state.saved && state.saved.shipId);
+    if (!ship) return;
+    if (state.ws && state.ws.readyState === WebSocket.OPEN && state.wsShip === ship) return;
+    if (state.ws && state.ws.readyState === WebSocket.CONNECTING && state.wsShip === ship) return;
+    if (state.ws) {
+      try { state.ws.onclose = null; state.ws.close(); } catch (err) { /* 忽略 */ }
+      state.ws = null;
+    }
     setConn('pending', state.joined ? '重连中' : '连接中');
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     let ws;
     try {
-      ws = new WebSocket(proto + '//' + location.host + '/ws');
+      ws = new WebSocket(proto + '//' + location.host + '/ws?ship=' + encodeURIComponent(ship));
     } catch (err) {
       scheduleReconnect();
       return;
     }
     state.ws = ws;
+    state.wsShip = ship;
 
     ws.onopen = function () {
       state.reconnectDelay = 1000;
       setConn('online', '已连接');
-      if (state.saved && !state.joined && !state.manualLeave) {
+      // 每次连上都要重新 join：DO 连接是无状态的，重连不会自动恢复身份
+      if (state.saved && !state.manualLeave) {
         joinShip(state.saved);
       }
     };
@@ -1392,7 +1408,7 @@
     setConn('pending', state.joined ? '重连中' : '连接中');
     state.reconnectTimer = setTimeout(() => {
       state.reconnectTimer = null;
-      connect();
+      connect(state.shipId);
     }, delay);
   }
 
@@ -1454,10 +1470,13 @@
     if (msg.ranks && Array.isArray(msg.ranks.soul)) state.ranks = msg.ranks;
     state.chats = Array.isArray(msg.chats) ? msg.chats : [];
     state.unread = 0;
+    if (msg.token) state.token = msg.token;
+    state.shipId = msg.state.shipId;
     state.saved = {
       name: msg.state.name,
       shipId: msg.state.shipId,
       bloodline: msg.state.bloodlineKey || 'balance',
+      token: state.token,
     };
     saveGame();
 
@@ -2087,11 +2106,14 @@
         bloodline: picked ? picked.value : 'balance',
       };
       state.saved = payload;
+      state.shipId = payload.shipId;
+      state.token = state.saved.token || '';
       saveGame();
-      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      if (state.ws && state.ws.readyState === WebSocket.OPEN && state.wsShip === payload.shipId) {
         joinShip(payload);
       } else {
-        connect();
+        state.joined = false;
+        connect(payload.shipId);
         // 连接建立后由 onopen 自动发送
       }
       return;
@@ -2132,16 +2154,16 @@
     state.log = [];
     state.unread = 0;
     state.saved = null;
+    state.shipId = '';
+    state.wsShip = '';
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* 忽略 */ }
     try { if (state.ws) state.ws.close(); } catch (err) { /* 忽略 */ }
+    state.ws = null;
     renderAll();
     renderChatBody();
     switchTab('create');
     toast('已离舰，可重新登记。', 'gold');
-    setTimeout(function () {
-      state.manualLeave = false;
-      connect();
-    }, 600);
+    setTimeout(function () { state.manualLeave = false; }, 600);
   });
 
   // 初始化表单
@@ -2156,7 +2178,15 @@
   renderTabs();
   renderCreate();
   renderHeader();
-  connect();
+  if (state.saved) state.shipId = state.saved.shipId;
+  connect(state.shipId);
+
+  // 切回标签页时向服务端对账：DO 不会再定时推送，只有本地插值到的事件
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && state.joined) {
+      send({ type: 'sync' });
+    }
+  });
 
   // 每秒刷新一次倒计时文本（不重绘整页）
   setInterval(function () {
