@@ -1,11 +1,11 @@
 name: CI
 
-# 只在 PR 上跑。push 到 main 由 Deploy 工作流负责，避免重复消耗额度。
+# PR 上跑校验。merge queue 开启时，pull_request 事件依赖的 merge ref
+# 在触发瞬间可能还没生成，导致 checkout 失败；因此这里只检出头提交。
+# merge_group 单独声明，队列里的合并也走同一套检查。
 on:
   pull_request:
     branches: [main]
-  # merge queue 会以 merge_group 事件重新验证，必须单独声明，
-  # 否则队列里的验证永远不会被触发。
   merge_group:
   workflow_dispatch:
 
@@ -23,21 +23,18 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: 检出代码
-        # 直接检出头提交，绕开 PR merge ref：merge queue 开启时该 ref 的生成
-        # 与 workflow 触发之间存在竞态，曾多次 fetch 失败。
-        # 我们的检查（typecheck/test/build）只依赖代码本身，不需要合并结果。
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 1
+          # 用分支名而不是 merge ref 或裸 SHA：
+          # - refs/pull/<n>/merge 在 merge queue 下有生成延迟
+          # - 裸 SHA 会被 checkout 当成 refs/heads/<sha> 去 fetch，必然失败
+          # merge_group 事件没有 head_ref，回退到 github.ref（队列合成分支）。
+          ref: ${{ github.head_ref || github.ref }}
+          persist-credentials: false
 
-      - name: 安装 pnpm
-        uses: pnpm/action-setup@v4
-        # 版本由 package.json 的 packageManager 字段决定，不写死
+      - uses: pnpm/action-setup@v4
 
-      - name: 安装 Node 26
-        uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -55,5 +52,5 @@ jobs:
         run: pnpm test
 
       - name: 校验 Worker 可打包
-        # dry-run 不联网、不要凭证：只证明 wrangler 能解析配置并打包成功
+        # dry-run 不联网、不要凭证
         run: pnpm exec wrangler deploy --dry-run --outdir=.wrangler/dry-run
