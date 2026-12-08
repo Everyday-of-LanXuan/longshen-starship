@@ -24,11 +24,10 @@ jobs:
 
     steps:
       - name: 检出代码
+        # 不覆盖 ref：checkout 会按事件类型自动选正确的 ref，
+        # pull_request 取合并结果，merge_group 取队列里的合成提交。
+        # 显式传 SHA 会被当成 refs/heads/<sha> 去 fetch 而失败。
         uses: actions/checkout@v5
-        with:
-          # merge queue 下 github.sha 是合成提交，普通 PR 下是 merge commit；
-          # 两者都能被 fetch ref 覆盖，显式指定避免 "couldn't find remote ref"
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
