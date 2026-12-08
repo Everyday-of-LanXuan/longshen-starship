@@ -12,8 +12,9 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "build:client": "node scripts/build-client.mjs",
     "test": "node --test test/",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc -p tsconfig.client.json --noEmit"
   },
   "dependencies": {
     "zod": "^4.6.7"

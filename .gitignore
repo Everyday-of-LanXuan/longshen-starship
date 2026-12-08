@@ -160,3 +160,6 @@ vite.config.ts.timestamp-*
 .wrangler/
 .dev.vars
 .dev.vars.*
+
+# 前端编译产物（由 pnpm build:client 生成）
+public/js/

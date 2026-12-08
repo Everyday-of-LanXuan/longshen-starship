@@ -5,6 +5,11 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
 
+  // 部署前把 src/client/*.ts 编译成 public/js/client/*.js
+  "build": {
+    "command": "pnpm build:client"
+  },
+
   // 静态资源全部走 Assets；只有 /ws 与 /api/* 进入 Worker。
   "assets": {
     "directory": "./public",
