@@ -1,17 +1,28 @@
 {
   "name": "longshen-starship",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "《终极斗罗》同人联机养成网页 Demo（非官方）",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
+  "description": "《终极斗罗》同人联机养成网页 Demo（非官方）· Cloudflare Workers 版",
+  "type": "module",
+  "main": "src/worker.ts",
+  "packageManager": "pnpm@12.21.0",
   "engines": {
-    "node": ">=18"
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "build:client": "node scripts/build-client.mjs",
+    "test": "node --test test/",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc -p tsconfig.client.json --noEmit"
   },
   "dependencies": {
-    "express": "^4.19.2",
-    "ws": "^8.18.0"
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.1"
   }
 }

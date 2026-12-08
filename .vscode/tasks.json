@@ -1,0 +1,71 @@
+{
+  // 龙神星舰 · Cloudflare Workers + Durable Objects
+  // 必须用 .nvmrc 指定的 Node 26：Node 24 无法直接运行 .ts 单测（type stripping 差异）。
+  // pnpm 由 pnpm 官方脚本安装，bin 目录为 ~/.local/share/pnpm/bin，需显式加入 PATH。
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "安装依赖 (pnpm install)",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && pnpm install"
+      ],
+      "inAgents": true,
+      "runOptions": { "runOn": "worktreeCreated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "本地开发服务 (wrangler dev)",
+      "detail": "http://127.0.0.1:8787 · Worker + Durable Objects + Assets 全本地运行",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && pnpm dev"
+      ],
+      "inAgents": true,
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "单元测试 (数值对账)",
+      "detail": "node --test · 锁定惰性回放与原版 tick 的数值一致性",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && pnpm test"
+      ],
+      "inAgents": true,
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "端到端冒烟 (需先启动 dev)",
+      "detail": "两个客户端同舰、聊天、token 鉴权、/healthz",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && node test/e2e.mjs http://127.0.0.1:8787"
+      ],
+      "inAgents": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "类型检查 (tsc --noEmit)",
+      "detail": "Workers 与测试两套 tsconfig 全量检查",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && pnpm typecheck"
+      ],
+      "inAgents": true,
+      "group": "build",
+      "problemMatcher": ["$tsc"]
+    }
+  ]
+}

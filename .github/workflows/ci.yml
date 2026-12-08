@@ -1,0 +1,56 @@
+name: CI
+
+# PR 上跑校验。merge queue 开启时，pull_request 事件依赖的 merge ref
+# 在触发瞬间可能还没生成，导致 checkout 失败；因此这里只检出头提交。
+# merge_group 单独声明，队列里的合并也走同一套检查。
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 构建 + 类型检查 + 单测
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # 用分支名而不是 merge ref 或裸 SHA：
+          # - refs/pull/<n>/merge 在 merge queue 下有生成延迟
+          # - 裸 SHA 会被 checkout 当成 refs/heads/<sha> 去 fetch，必然失败
+          # merge_group 事件没有 head_ref，回退到 github.ref（队列合成分支）。
+          ref: ${{ github.head_ref || github.ref }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查（Worker / 前端 / 测试 三套 tsconfig）
+        run: pnpm typecheck
+
+      - name: 构建前端产物
+        run: pnpm build:client
+
+      - name: 单元测试（数值对账）
+        run: pnpm test
+
+      - name: 校验 Worker 可打包
+        # dry-run 不联网、不要凭证
+        run: pnpm exec wrangler deploy --dry-run --outdir=.wrangler/dry-run
