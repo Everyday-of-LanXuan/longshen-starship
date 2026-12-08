@@ -24,10 +24,13 @@ jobs:
 
     steps:
       - name: 检出代码
-        # 不覆盖 ref：checkout 会按事件类型自动选正确的 ref，
-        # pull_request 取合并结果，merge_group 取队列里的合成提交。
-        # 显式传 SHA 会被当成 refs/heads/<sha> 去 fetch 而失败。
+        # 直接检出头提交，绕开 PR merge ref：merge queue 开启时该 ref 的生成
+        # 与 workflow 触发之间存在竞态，曾多次 fetch 失败。
+        # 我们的检查（typecheck/test/build）只依赖代码本身，不需要合并结果。
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
