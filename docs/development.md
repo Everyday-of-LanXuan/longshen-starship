@@ -225,7 +225,38 @@ node test/e2e.mjs http://127.0.0.1:8787
 3. `client/render.ts` 写 `renderXxx()`，并在 `switchTab` / `renderAll` 里挂上。
 4. `public/styles.css` 加样式。
 
-## 10. 排查
+## 10. CI 与部署
+
+### 工作流
+
+| 文件 | 触发 | 做什么 |
+|---|---|---|
+| `.github/workflows/ci.yml` | PR 到 `main` | typecheck → build:client → test → `wrangler deploy --dry-run` |
+| `.github/workflows/deploy.yml` | push 到 `main` | typecheck → test → `wrangler deploy` |
+
+PR 只验证，**不部署**；只有合并进 `main` 才会真正发布。这样分支上的实验不会污染线上。
+
+### 分支保护（已配置在 `main` ruleset）
+
+- 必须通过 PR 合并，不能直推
+- 必须通过检查 **「构建 + 类型检查 + 单测」**
+- `strict_required_status_checks_policy = true`：分支落后 main 时要求先同步再验证
+- 只允许 squash 合并，保留线性历史
+- 启用了 merge queue（`ALLGREEN`）
+
+### 首次部署需要做的
+
+1. 在 Cloudflare 后台创建 API Token，权限至少包含 `Workers Scripts:Edit`。
+2. 在 GitHub 仓库 `Settings → Secrets and variables → Actions` 添加：
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+3. 合并到 `main` 后，Deploy 工作流会自动执行。
+
+### 想手动跑 CI
+
+`Actions → CI → Run workflow`（`workflow_dispatch` 已开启）。
+
+## 11. 排查
 
 | 现象 | 排查方向 |
 |---|---|

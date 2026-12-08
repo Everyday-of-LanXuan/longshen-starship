@@ -1,0 +1,55 @@
+name: CI
+
+# 只在 PR 上跑。push 到 main 由 Deploy 工作流负责，避免重复消耗额度。
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  # 允许在 Actions 页面手动触发一次
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 构建 + 类型检查 + 单测
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        # 版本由 package.json 的 packageManager 字段决定，不写死
+
+      - name: 安装 Node 26
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查（Worker / 前端 / 测试 三套 tsconfig）
+        run: pnpm typecheck
+
+      - name: 构建前端产物
+        run: pnpm build:client
+
+      - name: 单元测试（数值对账）
+        run: pnpm test
+
+      - name: 校验 Worker 可打包
+        # 不部署、不要凭证：只证明 wrangler 能解析配置并打包成功
+        run: pnpm exec wrangler deploy --dry-run --outdir=.wrangler/dry-run
+        env:
+          # 干跑不联网，但 wrangler 仍会读这个变量决定是否提示登录
+          CLOUDFLARE_API_TOKEN: ''

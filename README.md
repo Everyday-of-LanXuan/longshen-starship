@@ -47,10 +47,16 @@ VS Code 里也可以用 Agent 窗口的 **Run** 按钮触发上述命令（见 `
 
 ## 部署
 
+**线上只部署 `main`**：PR 只跑检查不发布，合并进 `main` 后由 GitHub Actions 自动 `wrangler deploy`。
+
 ```bash
+# 本地手动部署（可选）
 pnpm exec wrangler login
 pnpm deploy
 ```
+
+CI 需要两个仓库 Secret：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。
+细节见 [`docs/development.md`](docs/development.md#10-ci-与部署)。
 
 `wrangler.jsonc` 已配置：Assets 目录、`Ship` / `Registry` 两个 DO 绑定、`new_sqlite_classes` 迁移，
 以及 `build.command`（部署前自动编译前端）。
