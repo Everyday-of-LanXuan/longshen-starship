@@ -10,37 +10,50 @@
 
 ## 技术栈
 
-- **Cloudflare Workers** + **Durable Objects**（SQLite 存储，WebSocket Hibernation API）
-- 静态页由 Workers Assets 直接分发，不经过 Worker 执行
-- TypeScript（strict）+ zod 校验入站消息
-- Node 26 + pnpm（见 `.nvmrc` 与 `packageManager`）
+| 层 | 选型 |
+|---|---|
+| 运行时 | Cloudflare Workers + Durable Objects（SQLite 存储、WebSocket Hibernation API） |
+| 静态资源 | Workers Assets 直接分发，不进入 Worker |
+| 后端语言 | TypeScript（strict）+ zod 校验一切入站消息 |
+| 前端语言 | TypeScript，编译为原生 ESM，**不引入打包器** |
+| 样式 | 独立 `public/styles.css`，不在 HTML 内联 |
+| 工具链 | Node 26 + pnpm（`.nvmrc` / `packageManager` 锁定） |
 
-架构要点：每艘星舰是一个 Durable Object；没有定时器，所有进度按「固定 2 秒步长惰性回放」推进，
+架构要点：每艘星舰是一个 Durable Object；**没有任何定时器**，进度按「固定 2 秒步长惰性回放」推进，
 DO 空闲时休眠、不计时长费用。
 
-## 本地运行
+## 快速开始
 
 ```bash
 pnpm install
-pnpm dev          # http://127.0.0.1:8787
-pnpm test         # 数值对账单测（node --test）
-pnpm typecheck    # Workers 与测试两套 tsconfig
+pnpm dev            # http://127.0.0.1:8787
 ```
 
-端到端冒烟（需先 `pnpm dev`）：
+`pnpm dev` 会先执行 `build:client` 把前端 TS 编译到 `public/js/`，再启动 `wrangler dev`。
+本地数据落在 `.wrangler/state`，重启进程不会丢。
 
-```bash
-node test/e2e.mjs http://127.0.0.1:8787
-```
+## 常用命令
+
+| 命令 | 作用 |
+|---|---|
+| `pnpm dev` | 本地启动（自动编译前端） |
+| `pnpm build:client` | 只编译前端 TS → `public/js/` |
+| `pnpm test` | 数值对账单测（`node --test`） |
+| `pnpm typecheck` | Worker / 测试 / 前端三套 tsconfig 全量检查 |
+| `node test/e2e.mjs http://127.0.0.1:8787` | 端到端冒烟（**需先 `pnpm dev`**） |
+| `pnpm deploy` | 部署到 Cloudflare |
+
+VS Code 里也可以用 Agent 窗口的 **Run** 按钮触发上述命令（见 `.vscode/tasks.json`）。
 
 ## 部署
 
 ```bash
-pnpm exec wrangler deploy
+pnpm exec wrangler login
+pnpm deploy
 ```
 
-`wrangler.jsonc` 已配置 Assets、`Ship` / `Registry` 两个 DO 绑定与 `new_sqlite_classes` 迁移。
-首次部署前需 `pnpm exec wrangler login`。
+`wrangler.jsonc` 已配置：Assets 目录、`Ship` / `Registry` 两个 DO 绑定、`new_sqlite_classes` 迁移，
+以及 `build.command`（部署前自动编译前端）。
 
 ## 免费额度红线（设计约束，务必遵守）
 
@@ -66,21 +79,45 @@ pnpm exec wrangler deploy
 
 1. **关页面继续挂机**：原版断开即停止修炼；现在保留挂机状态，离线按 `lastTickAt` 补算，
    单次补算封顶 **24 小时**。
-2. **不再 180 秒删档**：为支持离线挂机，玩家记录会保留；超过 30 天未登录的在下次结算时清理。
+2. **不再 180 秒删档**：为支持离线挂机，玩家记录会保留；超过 30 天未登录的在下次登舰时清理。
 3. **进度按事件刷新**：原版每 2 秒由服务端推送，现在只在操作、登舰与切回标签页（`sync`）时更新。
 4. **加入 token 校验**：首次登舰下发随机 token，重连需携带，防止同名抢号。
 
 ## 目录
 
 ```
-public/index.html   单页前端（原生 JS，无构建）
-src/worker.ts       fetch 入口：/ws、/api/*、其余交给 Assets
-src/ship.ts         Ship Durable Object：房间状态与协议处理
-src/registry.ts     Registry Durable Object：/healthz 的全局计数
-src/game.ts         纯游戏逻辑（时钟与随机源注入，可单测）
-src/game-data.ts    等级表、委托表、魂骨表等原版数值
-src/schema.ts       zod 持久化结构与入站消息协议
-src/view.ts         服务端视图（state / roster）
-test/game.test.ts   数值一致性与边界测试
-test/e2e.mjs        端到端冒烟脚本
+public/
+  index.html        页面骨架（只有结构，无内联 CSS/JS）
+  styles.css        全部样式
+  js/               前端编译产物（gitignore，由 pnpm build:client 生成）
+client/             前端 TypeScript 源码（原生 ESM，无打包器）
+  main.ts           入口：绑定事件 → 初始化 → 连接
+  net.ts            WebSocket 连接、重连退避、join/sync 发送
+  messages.ts       服务端消息分发
+  render.ts         五个面板的渲染
+  events.ts         事件委托、表单提交、离舰
+  state.ts          UI 状态类型与常量
+  app.ts            状态单例
+  storage.ts        localStorage 存档
+  dom.ts / ui.ts    DOM 与提示、日志小工具
+src/
+  worker.ts         fetch 入口：/ws、/api/*、其余交给 Assets
+  ship.ts           Ship Durable Object：房间状态与协议处理
+  registry.ts       Registry Durable Object：/healthz 的全局计数
+  game.ts           纯游戏逻辑（时钟与随机源注入，可单测）
+  game-data.ts      等级表、委托表、魂骨表等原版数值
+  schema.ts         zod 持久化结构与入站消息协议
+  protocol.ts       前后端共享的消息类型
+  view.ts           服务端视图（state / roster）
+scripts/
+  build-client.mjs  前端编译脚本
+test/
+  game.test.ts      数值一致性与边界测试
+  e2e.mjs           端到端冒烟脚本
+docs/
+  architecture.html 架构图：部署结构 + 惰性回放时序
+  development.md    开发文档：架构、协议、扩展指南
 ```
+
+架构图：[`docs/architecture.html`](docs/architecture.html)（浏览器直接打开，可导出 PNG / PDF）。
+更详细的架构与扩展说明见 [`docs/development.md`](docs/development.md)。
