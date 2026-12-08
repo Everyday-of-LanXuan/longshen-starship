@@ -4,12 +4,13 @@ name: CI
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
-  # 允许在 Actions 页面手动触发一次
+  # merge queue 会以 merge_group 事件重新验证，必须单独声明，
+  # 否则队列里的验证永远不会被触发。
+  merge_group:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -24,6 +25,10 @@ jobs:
     steps:
       - name: 检出代码
         uses: actions/checkout@v5
+        with:
+          # merge queue 下 github.sha 是合成提交，普通 PR 下是 merge commit；
+          # 两者都能被 fetch ref 覆盖，显式指定避免 "couldn't find remote ref"
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
