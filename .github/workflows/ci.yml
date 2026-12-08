@@ -48,8 +48,5 @@ jobs:
         run: pnpm test
 
       - name: 校验 Worker 可打包
-        # 不部署、不要凭证：只证明 wrangler 能解析配置并打包成功
+        # dry-run 不联网、不要凭证：只证明 wrangler 能解析配置并打包成功
         run: pnpm exec wrangler deploy --dry-run --outdir=.wrangler/dry-run
-        env:
-          # 干跑不联网，但 wrangler 仍会读这个变量决定是否提示登录
-          CLOUDFLARE_API_TOKEN: ''
