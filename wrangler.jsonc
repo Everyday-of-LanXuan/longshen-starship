@@ -35,5 +35,12 @@
 
   "observability": {
     "enabled": true
-  }
+  },
+
+  // 自定义域名。需要 Cloudflare 账号里已有 dudu7615.top 这个 zone；
+  // 部署时 wrangler 会自动创建 DNS 记录并签发证书。
+  // 不写 zone_id，wrangler 会按 routes 里的域名去匹配账号下的 zone。
+  "routes": [
+    { "pattern": "longshen-starship.dudu7615.top", "custom_domain": true }
+  ]
 }
