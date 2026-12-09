@@ -4,7 +4,7 @@ import type {
   MissionDef,
   RosterEntry,
   SelfState,
-} from '../src/protocol.ts';
+} from '../server/protocol.ts';
 
 export type ConnMode = 'idle' | 'pending' | 'online' | 'offline';
 export type Tab = 'create' | 'cultivate' | 'missions' | 'archive' | 'chat';

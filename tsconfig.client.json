@@ -15,7 +15,7 @@
     "noUnusedParameters": true,
 
     "outDir": "public/js",
-    "rootDir": ".",
+    "rootDir": "src",
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "verbatimModuleSyntax": true,
@@ -23,5 +23,5 @@
     "moduleDetection": "force",
     "skipLibCheck": true
   },
-  "include": ["client/**/*.ts", "src/protocol.ts"]
+  "include": ["src/client/**/*.ts", "src/server/protocol.ts"]
 }

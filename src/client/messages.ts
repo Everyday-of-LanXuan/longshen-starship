@@ -1,4 +1,4 @@
-import type { ServerMessage, WelcomeMessage } from '../src/protocol.ts';
+import type { ServerMessage, WelcomeMessage } from '../server/protocol.ts';
 import { state } from './app.ts';
 import { setConn, adoptIdentity } from './net.ts';
 import { pushLog, toast } from './ui.ts';

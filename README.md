@@ -96,25 +96,26 @@ public/
   index.html        页面骨架（只有结构，无内联 CSS/JS）
   styles.css        全部样式
   js/               前端编译产物（gitignore，由 pnpm build:client 生成）
-client/             前端 TypeScript 源码（原生 ESM，无打包器）
-  main.ts           入口：绑定事件 → 初始化 → 连接
-  net.ts            WebSocket 连接、重连退避、join/sync 发送
-  messages.ts       服务端消息分发
-  render.ts         五个面板的渲染
-  events.ts         事件委托、表单提交、离舰
-  state.ts          UI 状态类型与常量
-  app.ts            状态单例
-  storage.ts        localStorage 存档
-  dom.ts / ui.ts    DOM 与提示、日志小工具
 src/
-  worker.ts         fetch 入口：/ws、/api/*、其余交给 Assets
-  ship.ts           Ship Durable Object：房间状态与协议处理
-  registry.ts       Registry Durable Object：/healthz 的全局计数
-  game.ts           纯游戏逻辑（时钟与随机源注入，可单测）
-  game-data.ts      等级表、委托表、魂骨表等原版数值
-  schema.ts         zod 持久化结构与入站消息协议
-  protocol.ts       前后端共享的消息类型
-  view.ts           服务端视图（state / roster）
+  client/           前端 TypeScript 源码（原生 ESM，无打包器）
+    main.ts         入口：绑定事件 → 初始化 → 连接
+    net.ts          WebSocket 连接、重连退避、join/sync 发送
+    messages.ts     服务端消息分发
+    render.ts       五个面板的渲染
+    events.ts       事件委托、表单提交、离舰
+    state.ts        UI 状态类型与常量
+    app.ts          状态单例
+    storage.ts      localStorage 存档
+    dom.ts / ui.ts  DOM 与提示、日志小工具
+  server/           Worker 端
+    worker.ts       fetch 入口：/ws、/api/*、其余交给 Assets
+    ship.ts         Ship Durable Object：房间状态与协议处理
+    registry.ts     Registry Durable Object：/healthz 的全局计数
+    game.ts         纯游戏逻辑（时钟与随机源注入，可单测）
+    game-data.ts    等级表、委托表、魂骨表等原版数值
+    schema.ts       zod 持久化结构与入站消息协议
+    protocol.ts     前后端共享的消息类型
+    view.ts         服务端视图（state / roster）
 scripts/
   build-client.mjs  前端编译脚本
 test/

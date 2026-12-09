@@ -5,7 +5,7 @@ import { toast } from './ui.ts';
 import { clearSave, saveGame } from './storage.ts';
 import { renderAll, renderChatBody, switchTab } from './render.ts';
 import type { BagTab, Tab } from './state.ts';
-import type { BloodlineKey } from '../src/protocol.ts';
+import type { BloodlineKey } from '../server/protocol.ts';
 
 export function bindEvents(): void {
   document.addEventListener('click', (event) => {

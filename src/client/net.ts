@@ -1,4 +1,4 @@
-import type { ClientMessage } from '../src/protocol.ts';
+import type { ClientMessage } from '../server/protocol.ts';
 import { state } from './app.ts';
 import { $ } from './dom.ts';
 import { toast } from './ui.ts';

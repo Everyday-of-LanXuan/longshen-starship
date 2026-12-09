@@ -1,5 +1,5 @@
 import type { ChatEntry, SavedIdentity } from './state.ts';
-import type { BloodlineKey } from '../src/protocol.ts';
+import type { BloodlineKey } from '../server/protocol.ts';
 
 const SAVE_KEY = 'longshen-starship-save-v1';
 

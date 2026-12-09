@@ -1,12 +1,10 @@
 name: CI
 
-# PR 上跑校验。merge queue 开启时，pull_request 事件依赖的 merge ref
-# 在触发瞬间可能还没生成，导致 checkout 失败；因此这里只检出头提交。
-# merge_group 单独声明，队列里的合并也走同一套检查。
+# 只在 PR 上跑校验。未启用 merge queue（单人开发用不上），
+# 因此不需要 merge_group 事件；合并进 main 后由 Deploy 工作流负责部署。
 on:
   pull_request:
     branches: [main]
-  merge_group:
   workflow_dispatch:
 
 concurrency:
@@ -25,10 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # 用分支名而不是 merge ref 或裸 SHA：
-          # - refs/pull/<n>/merge 在 merge queue 下有生成延迟
-          # - 裸 SHA 会被 checkout 当成 refs/heads/<sha> 去 fetch，必然失败
-          # merge_group 事件没有 head_ref，回退到 github.ref（队列合成分支）。
+          # 用分支名而不是裸 SHA：checkout 会把裸 SHA 当成 refs/heads/<sha> 去 fetch。
           ref: ${{ github.head_ref || github.ref }}
           persist-credentials: false
 
