@@ -19,5 +19,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["./**/*.ts", "../src/game.ts", "../src/game-data.ts", "../src/schema.ts"]
+  "include": ["./**/*.ts", "../src/server/game.ts", "../src/server/game-data.ts", "../src/server/schema.ts"]
 }

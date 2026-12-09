@@ -4,7 +4,7 @@
   "private": true,
   "description": "《终极斗罗》同人联机养成网页 Demo（非官方）· Cloudflare Workers 版",
   "type": "module",
-  "main": "src/worker.ts",
+  "main": "src/server/worker.ts",
   "packageManager": "pnpm@12.21.0",
   "engines": {
     "node": ">=26"

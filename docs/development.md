@@ -11,7 +11,7 @@
                         └─> Registry DO（全局计数，仅 /healthz）
 ```
 
-- **Worker 只是路由器**（`src/worker.ts`），不存任何状态。
+- **Worker 只是路由器**（`src/server/worker.ts`），不存任何状态。
 - **Ship DO** 是唯一的状态所有者：玩家记录、聊天记录、在线连接都在里面。
 - **Registry DO** 只维护「星舰 → 在线人数」，供 `/healthz` 使用。
 
@@ -41,7 +41,7 @@
 | `lastTickAt` | 上次结算到的**整 2 秒步边界** |
 | `lastSeenAt` | 最后一次登舰 / 操作 / 断开的时刻（只用于陈旧清理） |
 
-任何触碰玩家的操作，先调 `settle(p, now, rng)`（`src/game.ts`）：
+任何触碰玩家的操作，先调 `settle(p, now, rng)`（`src/server/game.ts`）：
 
 ```
 while (now - lastTickAt >= 2000) {
@@ -121,7 +121,7 @@ this.enqueue(() => this.dispatch(...))
 
 ## 5. 消息协议
 
-类型定义在 `src/protocol.ts`（前后端共享）与 `src/schema.ts`（zod 运行时校验）。
+类型定义在 `src/server/protocol.ts`（前后端共享）与 `src/server/schema.ts`（zod 运行时校验）。
 
 ### 客户端 → 服务端
 
@@ -145,17 +145,17 @@ this.enqueue(() => this.dispatch(...))
 
 **新增消息类型的步骤：**
 
-1. `src/schema.ts` 的 `InboundMessageSchema` 加一条（zod），得到运行时校验。
-2. `src/protocol.ts` 的 `ClientMessage` / `ServerMessage` 加类型（前端使用）。
-3. `src/ship.ts` 的 `dispatch` 里加分支，写好纯逻辑到 `src/game.ts`，handler 只负责读写与广播。
-4. 前端 `client/events.ts` 里发消息，`client/messages.ts` 里处理回包。
+1. `src/server/schema.ts` 的 `InboundMessageSchema` 加一条（zod），得到运行时校验。
+2. `src/server/protocol.ts` 的 `ClientMessage` / `ServerMessage` 加类型（前端使用）。
+3. `src/server/ship.ts` 的 `dispatch` 里加分支，写好纯逻辑到 `src/server/game.ts`，handler 只负责读写与广播。
+4. 前端 `src/client/events.ts` 里发消息，`src/client/messages.ts` 里处理回包。
 
 ## 6. 前后端共享的类型
 
-`src/protocol.ts` 只放**接口类型**，不含运行时逻辑，因此可以被 Worker 与浏览器共用：
+`src/server/protocol.ts` 只放**接口类型**，不含运行时逻辑，因此可以被 Worker 与浏览器共用：
 
-- Worker：`src/view.ts` 的返回值与之对齐（`SelfState` / `RosterEntry`）。
-- 浏览器：`client/*.ts` 全部 `import type`，编译后不会产出任何引用。
+- Worker：`src/server/view.ts` 的返回值与之对齐（`SelfState` / `RosterEntry`）。
+- 浏览器：`src/client/*.ts` 全部 `import type`，编译后不会产出任何引用。
 
 注意：前端**不引入 zod**，校验只在服务端做。前端对服务端消息按类型信任。
 
@@ -167,7 +167,7 @@ this.enqueue(() => this.dispatch(...))
 pnpm build:client   # tsc -p tsconfig.client.json → public/js/
 ```
 
-- `client/**/*.ts` 里的 `import './x.ts'` 由 TS 的 `rewriteRelativeImportExtensions`
+- `src/client/**/*.ts` 里的 `import './x.ts'` 由 TS 的 `rewriteRelativeImportExtensions`
   自动改写成 `.js`，浏览器可直接加载。
 - 产物 `public/js/` **不入库**，`wrangler dev` 与 `deploy` 会通过 `build.command` 自动执行。
 - `scripts/build-client.mjs` 在编译后删掉 `protocol.js`（纯类型模块，产物为空壳）。
@@ -177,9 +177,9 @@ pnpm build:client   # tsc -p tsconfig.client.json → public/js/
 
 | 文件 | 覆盖 | 类型来源 |
 |---|---|---|
-| `tsconfig.json` | `src/**`（排除 `src/client`） | `@cloudflare/workers-types` |
-| `tsconfig.client.json` | `client/**` + `src/protocol.ts` | DOM |
-| `test/tsconfig.json` | `test/**` + 引用到的 `src/` 纯逻辑 | Node |
+| `tsconfig.json` | `src/server/**` | `@cloudflare/workers-types` |
+| `tsconfig.client.json` | `src/client/**` + `src/server/protocol.ts` | DOM |
+| `test/tsconfig.json` | `test/**` + 引用到的 `src/server/` 纯逻辑 | Node |
 
 三者必须分开：Workers 类型与 DOM 类型、Node 类型存在全局声明冲突。
 `pnpm typecheck` 会把三套都跑一遍。
@@ -210,19 +210,19 @@ node test/e2e.mjs http://127.0.0.1:8787
 
 ### 调整数值
 
-改 `src/game-data.ts`（等级表、委托表、魂骨概率、消耗常量）。
+改 `src/server/game-data.ts`（等级表、委托表、魂骨概率、消耗常量）。
 **不要**把数值散落到 `game.ts` 或 `ship.ts` 里。
 
 ### 新增委托
 
 在 `MISSIONS` 里加一条，`category` 用现有三类之一（前端按 category 分栏）。
-如需新场景，前端 `client/render.ts` 的 `renderMissions` 里加进 `categories` 数组。
+如需新场景，前端 `src/client/render.ts` 的 `renderMissions` 里加进 `categories` 数组。
 
 ### 新增面板
 
 1. `public/index.html` 加 `<section class="panel" id="panel-xxx">` 和对应 tab 按钮。
-2. `client/state.ts` 的 `Tab` 联合类型加 `'xxx'`。
-3. `client/render.ts` 写 `renderXxx()`，并在 `switchTab` / `renderAll` 里挂上。
+2. `src/client/state.ts` 的 `Tab` 联合类型加 `'xxx'`。
+3. `src/client/render.ts` 写 `renderXxx()`，并在 `switchTab` / `renderAll` 里挂上。
 4. `public/styles.css` 加样式。
 
 ## 10. CI 与部署

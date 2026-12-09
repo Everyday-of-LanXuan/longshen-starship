@@ -10,30 +10,30 @@
 ## 铁律
 
 1. **游戏数值一个字都不许改。** 等级表、委托表、掉落概率、Buff 时长、冷却、消耗全部在
-   `src/game-data.ts`。要调平衡请先问，不要顺手改。
+   `src/server/game-data.ts`。要调平衡请先问，不要顺手改。
 2. **禁止任何定时推送。** 不要加 `setInterval` / `setTimeout` 推进状态，不要加 alarm。
    DO 一旦无法休眠，免费额度按天爆掉。状态推进只能走 `settle()` 惰性回放。
 3. **回放必须按整 2 秒步推进。** `addSoulExp` 升级时 `exp = 0` 丢弃溢出，导致升级非线性；
    一次性按大 dt 结算会改变结果。`test/game.test.ts` 是这条约束的守门人，改 `settle` 前先跑它。
 4. **`src/` 里不能出现 Node 专有 API。** 没有 `require`、`fs`、`process.env`。
-5. **上下文注入。** `src/game.ts` 不读时钟、不读随机数：`now` 与 `rng` 一律作参数传入。
+5. **上下文注入。** `src/server/game.ts` 不读时钟、不读随机数：`now` 与 `rng` 一律作参数传入。
 
 ## 代码分层（改代码前先想清楚改哪层）
 
 | 层 | 文件 | 职责 | 允许的依赖 |
 |---|---|---|---|
-| 数值 | `src/game-data.ts` | 等级、委托、魂骨、消耗常量 | 无 |
-| 纯逻辑 | `src/game.ts` | 结算、突破、躁动、委托、魂骨、安抚 | 只依赖 game-data / schema 类型 |
-| 协议 | `src/schema.ts` | zod 校验 + 持久化结构 | zod |
-| 视图 | `src/view.ts` | `SelfState` / `RosterEntry` 组装 | 纯逻辑 |
-| 状态宿主 | `src/ship.ts` | storage、串行队列、广播、handler | 以上全部 |
-| 入口 | `src/worker.ts` | 路由 | — |
-| 前端 | `client/*.ts` | 渲染与交互 | `src/protocol.ts` 类型 |
+| 数值 | `src/server/game-data.ts` | 等级、委托、魂骨、消耗常量 | 无 |
+| 纯逻辑 | `src/server/game.ts` | 结算、突破、躁动、委托、魂骨、安抚 | 只依赖 game-data / schema 类型 |
+| 协议 | `src/server/schema.ts` | zod 校验 + 持久化结构 | zod |
+| 视图 | `src/server/view.ts` | `SelfState` / `RosterEntry` 组装 | 纯逻辑 |
+| 状态宿主 | `src/server/ship.ts` | storage、串行队列、广播、handler | 以上全部 |
+| 入口 | `src/server/worker.ts` | 路由 | — |
+| 前端 | `src/client/*.ts` | 渲染与交互 | `src/server/protocol.ts` 类型 |
 
 规则：
-- 业务规则只写进 `src/game.ts`，**不要写进 handler**。handler 只做「读 → settle → 调纯函数 → 写 → 广播」。
+- 业务规则只写进 `src/server/game.ts`，**不要写进 handler**。handler 只做「读 → settle → 调纯函数 → 写 → 广播」。
 - 新数值进 `game-data.ts`，新规则进 `game.ts`。
-- 前后端共用的类型放 `src/protocol.ts`，前端只 `import type`，不引 zod。
+- 前后端共用的类型放 `src/server/protocol.ts`，前端只 `import type`，不引 zod。
 
 ## 必须遵守的存储与并发约定
 
@@ -63,7 +63,7 @@ pnpm test        # 9 项数值对账
 ## 前端约定
 
 - `index.html` 只放结构，**不要写内联 `<style>` 或 `<script>` 正文**。样式进 `public/styles.css`，
-  逻辑进 `client/*.ts`。
+  逻辑进 `src/client/*.ts`。
 - 构建产物 `public/js/` 不入库，由 `pnpm build:client` 生成。
 - 用户输入渲染到 HTML 时用 `esc()`；聊天记录用 `textContent` 构建 DOM。
 - 前端不做消息校验，信任服务端；校验在后端 zod 层。

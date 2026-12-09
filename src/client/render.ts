@@ -1,4 +1,4 @@
-import type { RosterEntry, SelfState } from '../src/protocol.ts';
+import type { RosterEntry, SelfState } from '../server/protocol.ts';
 import { $, $$, esc, fmtTime, formatRemain, secondsLeft } from './dom.ts';
 import { toast } from './ui.ts';
 import { state } from './app.ts';

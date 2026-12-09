@@ -23,8 +23,8 @@ import {
   isAgitated,
   makePlayer,
   settle,
-} from '../src/game.ts';
-import type { GameEvent, PlayerRecord, Rng } from '../src/schema.ts';
+} from '../src/server/game.ts';
+import type { GameEvent, PlayerRecord, Rng } from '../src/server/schema.ts';
 
 /** 确定性随机源（LCG），保证两次运行得到同一序列。 */
 function seededRng(seed: number): Rng {
