@@ -1,5 +1,10 @@
+import { appLogger, configureLogging } from './log.ts';
 import { Registry } from './registry.ts';
 import { sanitizeShipId, Ship } from './ship.ts';
+
+configureLogging();
+
+const logger = appLogger('worker');
 
 export interface Env {
   ASSETS: Fetcher;
@@ -24,7 +29,10 @@ export default {
 
     if (url.pathname === '/ws') {
       const shipId = shipIdFrom(url);
-      if (!shipId) return new Response('缺少星舰编号', { status: 400 });
+      if (!shipId) {
+        logger.debug('拒绝 /ws：缺少或非法的星舰编号');
+        return new Response('缺少星舰编号', { status: 400 });
+      }
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
         return new Response('需要 WebSocket 升级', { status: 426 });
       }

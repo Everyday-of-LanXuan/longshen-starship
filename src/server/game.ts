@@ -25,7 +25,6 @@ import {
   MISSIONS,
   SOUL_RANKS,
   SPIRIT_RANKS,
-  type MissionDef,
 } from './game-data.ts';
 import type {
   ActiveMission,
@@ -33,9 +32,10 @@ import type {
   Bone,
   GameEvent,
   Inventory,
+  MissionDef,
   PlayerRecord,
   Rng,
-} from './schema.ts';
+} from '../contract.ts';
 
 /** 原版主循环的结算周期。回放必须按整步推进，否则升级清空经验会改变结果。 */
 export const TICK_MS = 2000;

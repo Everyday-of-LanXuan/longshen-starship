@@ -1,4 +1,4 @@
-import type { ServerMessage, WelcomeMessage } from '../server/protocol.ts';
+import type { ChatEntry, ServerMessage, WelcomeMessage } from '../contract.ts';
 import { state } from './app.ts';
 import { setConn, adoptIdentity } from './net.ts';
 import { pushLog, toast } from './ui.ts';
@@ -14,9 +14,7 @@ import {
   switchTab,
 } from './render.ts';
 
-export function handleMessage(raw: unknown): void {
-  const msg = raw as ServerMessage;
-  if (!msg || typeof msg !== 'object') return;
+export function handleMessage(msg: ServerMessage): void {
   switch (msg.type) {
     case 'hello':
       setConn('online', '已连接');
@@ -25,16 +23,12 @@ export function handleMessage(raw: unknown): void {
       onWelcome(msg);
       break;
     case 'state':
-      if (msg.state) {
-        state.self = msg.state;
-        renderAll();
-      }
+      state.self = msg.state;
+      renderAll();
       break;
     case 'room':
-      state.roster = Array.isArray(msg.roster) ? msg.roster : [];
-      if (state.self && typeof msg.onlineCount === 'number') {
-        state.self.onlineCount = msg.onlineCount;
-      }
+      state.roster = msg.roster;
+      if (state.self) state.self.onlineCount = msg.onlineCount;
       renderHeader();
       renderCultivate();
       renderChatRoster();
@@ -63,10 +57,10 @@ function onWelcome(msg: WelcomeMessage): void {
   state.joined = true;
   state.joinPending = false;
   state.self = msg.state;
-  state.roster = Array.isArray(msg.roster) ? msg.roster : [];
-  state.missions = Array.isArray(msg.missions) ? msg.missions : [];
-  if (msg.ranks && Array.isArray(msg.ranks.soul)) state.ranks = msg.ranks;
-  state.chats = Array.isArray(msg.chats) ? msg.chats : [];
+  state.roster = msg.roster;
+  state.missions = msg.missions;
+  state.ranks = msg.ranks;
+  state.chats = msg.chats;
   state.unread = 0;
   adoptIdentity(msg);
 
@@ -88,7 +82,7 @@ function onWelcome(msg: WelcomeMessage): void {
 }
 
 function onChatMessage(msg: Extract<ServerMessage, { type: 'chat' }>): void {
-  const entry = { kind: 'chat' as const, id: msg.id, name: msg.name, text: msg.text, ts: msg.ts };
+  const entry: ChatEntry = { kind: 'chat', id: msg.id, name: msg.name, text: msg.text, ts: msg.ts };
   state.chats.push(entry);
   if (state.chats.length > 120) state.chats.shift();
   if (state.tab === 'chat') {
@@ -101,7 +95,7 @@ function onChatMessage(msg: Extract<ServerMessage, { type: 'chat' }>): void {
 }
 
 function onSystemMessage(msg: Extract<ServerMessage, { type: 'system' }>): void {
-  const entry = { kind: 'system' as const, text: msg.text, ts: msg.ts || Date.now() };
+  const entry: ChatEntry = { kind: 'system', text: msg.text, ts: msg.ts || Date.now() };
   state.chats.push(entry);
   if (state.chats.length > 120) state.chats.shift();
   if (state.tab === 'chat') {

@@ -1,13 +1,19 @@
-#!/usr/bin/env node
 /**
- * 编译前端 TS → public/js。
- * rootDir 是 src/，所以产物在 public/js/client/ 与 public/js/server/。
- * protocol.ts 只含类型，编译出的空模块无人引用，这里顺手删掉。
+ * 编译前端 TS → public/js/client/main.js。
+ *
+ * 浏览器没有打包器：用 esbuild 把 `src/client/main.ts` 连同 zod 契约一起打成
+ * 一个原生 ESM 文件。产物只有 `public/js/client/main.js`，index.html 的
+ * `<script type="module" src="/js/client/main.js">` 不需要改。
  */
-import { execFileSync } from 'node:child_process';
-import { rmSync, existsSync } from 'node:fs';
+import { build } from 'esbuild';
 
-execFileSync('tsc', ['-p', 'tsconfig.client.json'], { stdio: 'inherit' });
-
-const empty = 'public/js/server/protocol.js';
-if (existsSync(empty)) rmSync(empty);
+await build({
+  entryPoints: ['src/client/main.ts'],
+  outfile: 'public/js/client/main.js',
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2022',
+  sourcemap: false,
+  logLevel: 'info',
+});

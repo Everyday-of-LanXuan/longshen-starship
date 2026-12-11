@@ -2,7 +2,8 @@
   // 龙神星舰 · Cloudflare Workers + Durable Objects
   // 必须用 .nvmrc 指定的 Node 26：Node 24 无法直接运行 .ts 单测（type stripping 差异）。
   // pnpm 由 pnpm 官方脚本安装，bin 目录为 ~/.local/share/pnpm/bin，需显式加入 PATH。
-  "version": "2.0.0",
+
+  "version": "2.1.0",
   "tasks": [
     {
       "label": "安装依赖 (pnpm install)",
@@ -13,7 +14,9 @@
         "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && pnpm install"
       ],
       "inAgents": true,
-      "runOptions": { "runOn": "worktreeCreated" },
+      "runOptions": {
+        "runOn": "worktreeCreated"
+      },
       "problemMatcher": []
     },
     {
@@ -39,7 +42,10 @@
         "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && pnpm test"
       ],
       "inAgents": true,
-      "group": { "kind": "test", "isDefault": true },
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
       "problemMatcher": []
     },
     {
@@ -65,7 +71,34 @@
       ],
       "inAgents": true,
       "group": "build",
-      "problemMatcher": ["$tsc"]
+      "problemMatcher": [
+        "$tsc"
+      ]
+    },
+    {
+      "label": "静态检查 (oxlint)",
+      "detail": "any / 非空断言 / console / 前端跨界 import",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && pnpm lint"
+      ],
+      "inAgents": true,
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "全量检查 (typecheck + lint + test)",
+      "detail": "pnpm check：提交前一次跑完",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "export PATH=\"$HOME/.config/nvm/versions/node/v26.14.0/bin:$HOME/.local/share/pnpm/bin:$PATH\" && pnpm check"
+      ],
+      "inAgents": true,
+      "problemMatcher": []
     }
   ]
 }

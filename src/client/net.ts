@@ -1,5 +1,6 @@
-import type { ClientMessage } from '../server/protocol.ts';
+import type { BloodlineKey, ClientMessage, WelcomeMessage } from '../contract.ts';
 import { state } from './app.ts';
+import { parseServerMessage } from './guards.ts';
 import { $ } from './dom.ts';
 import { toast } from './ui.ts';
 import { saveGame } from './storage.ts';
@@ -27,7 +28,7 @@ export function send(payload: ClientMessage): boolean {
 export function joinShip(payload: {
   name: string;
   shipId: string;
-  bloodline: 'gold' | 'silver' | 'balance';
+  bloodline: BloodlineKey;
   token?: string;
 }): void {
   if (state.joinPending) return;
@@ -82,13 +83,14 @@ export function connect(shipId?: string): void {
   };
 
   socket.onmessage = (event: MessageEvent<string>) => {
-    let msg: unknown;
+    let raw: unknown;
     try {
-      msg = JSON.parse(event.data);
+      raw = JSON.parse(event.data);
     } catch {
       return;
     }
-    handleMessage(msg);
+    const msg = parseServerMessage(raw);
+    if (msg) handleMessage(msg);
   };
 
   socket.onclose = () => {
@@ -123,16 +125,13 @@ function scheduleReconnect(): void {
 }
 
 /** 收到 welcome 后重新绑定身份（含 token）。 */
-export function adoptIdentity(welcome: {
-  state: { name: string; shipId: string; bloodlineKey: string };
-  token: string;
-}): void {
+export function adoptIdentity(welcome: Pick<WelcomeMessage, 'state' | 'token'>): void {
   if (welcome.token) state.token = welcome.token;
   state.shipId = welcome.state.shipId;
   state.saved = {
     name: welcome.state.name,
     shipId: welcome.state.shipId,
-    bloodline: welcome.state.bloodlineKey as 'gold' | 'silver' | 'balance',
+    bloodline: welcome.state.bloodlineKey,
     token: state.token,
   };
   saveGame(state.saved);

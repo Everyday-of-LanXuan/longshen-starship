@@ -14,14 +14,19 @@
     "deploy": "wrangler deploy",
     "build:client": "node scripts/build-client.mjs",
     "test": "node --test test/",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc -p tsconfig.client.json --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc -p tsconfig.client.json --noEmit",
+    "lint": "oxlint src scripts test",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {
+    "@logtape/logtape": "^2.4.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "oxlint": "^1.97.0",
     "typescript": "^7.0.2",
     "wrangler": "^4.171.1"
   }
