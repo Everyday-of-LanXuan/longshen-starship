@@ -5,14 +5,6 @@
 const BASE = process.argv[2] ?? 'http://127.0.0.1:8788';
 const SHIP = 'NOVA-' + String(Math.floor(1000 + Math.random() * 9000));
 
-function rpc(path, body) {
-  return fetch(BASE + path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  }).then((r) => r.json());
-}
-
 function open(shipId) {
   const ws = new WebSocket(BASE.replace('http', 'ws') + '/ws?ship=' + shipId);
   const queue = [];

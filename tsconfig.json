@@ -21,7 +21,8 @@
     "moduleDetection": "force",
     "allowImportingTsExtensions": true,
     "noUncheckedSideEffectImports": true,
-    "skipLibCheck": true
+    // 禁用 enum / namespace / 构造函数参数属性，保证 Node 能直接剥离类型。
+    "erasableSyntaxOnly": true
   },
   "include": ["src/server/**/*.ts"]
 }

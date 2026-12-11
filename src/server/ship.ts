@@ -19,36 +19,46 @@ import {
   settleAll,
   toggleBone,
 } from './game.ts';
-import {
-  ChatEntrySchema,
-  InboundMessageSchema,
-  PlayerRecordSchema,
-  type BloodlineKey,
-  type ChatEntry,
-  type GameEvent,
-  type InboundMessage,
-  type PlayerRecord,
-  type Rng,
-} from './schema.ts';
-import { rosterEntry, selfState, sortRoster } from './view.ts';
+import { z } from 'zod';
+
+import type {
+  BloodlineKey,
+  ChatEntry,
+  GameEvent,
+  InboundMessage,
+  PlayerRecord,
+  Rng,
+  RosterEntry,
+  ServerMessage,
+  WelcomeMessage,
+} from '../contract.ts';
+import { ChatEntrySchema, InboundMessageSchema, PlayerRecordSchema } from '../contract.ts';
+import { appLogger } from './log.ts';
+import { newId, rosterEntry, selfState, sortRoster } from './view.ts';
 import type { Env } from './worker.ts';
+
+const logger = appLogger('ship');
 
 const CHAT_THROTTLE_MS = 800;
 
 const playerKey = (name: string): string => `player:${name}`;
 const CHAT_KEY = 'chat:log';
 
-/** 挂在 WebSocket 附件上的连接身份；休眠后靠它恢复，不依赖内存变量。 */
-interface Connection {
-  name: string;
-  token: string;
-  lastChat: number;
-}
+/**
+ * 挂在 WebSocket 附件上的连接身份；休眠后靠它恢复，不依赖内存变量。
+ * attachment 会跨休眠留存，读回来时按外部输入处理。
+ */
+const ConnectionSchema = z.object({
+  name: z.string(),
+  token: z.string(),
+  lastChat: z.number(),
+});
+type Connection = z.infer<typeof ConnectionSchema>;
 
 /** 一条待发送的消息：要么给某个人，要么广播全房间。 */
 type Outbound =
-  | { readonly to: string; readonly payload: unknown }
-  | { readonly all: unknown };
+  | { readonly to: string; readonly payload: ServerMessage }
+  | { readonly all: ServerMessage };
 
 interface JoinResult {
   readonly status: number;
@@ -64,13 +74,15 @@ interface JoinResult {
  * 否则同一玩家的两条消息可能交错成读-改-写竞态。
  */
 export class Ship implements DurableObject {
+  private readonly ctx: DurableObjectState;
+  private readonly env: Env;
   private readonly rng: Rng = () => Math.random();
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(
-    private readonly ctx: DurableObjectState,
-    private readonly env: Env,
-  ) {}
+  constructor(ctx: DurableObjectState, env: Env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
 
   /* ============================ HTTP ============================ */
 
@@ -327,22 +339,7 @@ export class Ship implements DurableObject {
         sweep.perPlayer.find((e) => e.player.name === name)?.events ?? [],
         name,
       ),
-      {
-        to: name,
-        payload: {
-          type: 'welcome',
-          state: selfState(player, now, onlineCount),
-          roster,
-          onlineCount,
-          chats: chats.slice(-ROOM_CHAT_HISTORY),
-          missions: MISSIONS,
-          ranks: {
-            soul: SOUL_RANKS.map((r) => r.name),
-            spirit: SPIRIT_RANKS.map((r) => r.name),
-          },
-          token: player.token,
-        },
-      },
+      { to: name, payload: welcomeMessage(player, now, onlineCount, roster, chats) },
       ...(await this.roomBroadcast()),
     );
 
@@ -534,7 +531,7 @@ export class Ship implements DurableObject {
     if (!result.ok) {
       return [
         ...this.eventsToOutbound(settled.events, conn.name),
-        ...(result.text ? [{ to: conn.name, payload: { type: 'error', text: result.text } }] : []),
+        ...errorOutbound(conn, result.text),
       ];
     }
     player.lastSeenAt = now;
@@ -579,7 +576,7 @@ export class Ship implements DurableObject {
     if (!result.ok) {
       return [
         ...this.eventsToOutbound(events, conn.name),
-        ...(result.text ? [{ to: conn.name, payload: { type: 'error', text: result.text } }] : []),
+        ...errorOutbound(conn, result.text),
       ];
     }
     player.lastSeenAt = now;
@@ -623,15 +620,19 @@ export class Ship implements DurableObject {
   private async loadPlayer(name: string): Promise<PlayerRecord | null> {
     const raw = await this.ctx.storage.get<unknown>(playerKey(name));
     const parsed = PlayerRecordSchema.safeParse(raw);
+    if (!parsed.success && raw !== undefined && raw !== null) {
+      logger.error('玩家记录解析失败，按不存在处理 {name}', { name });
+    }
     return parsed.success ? parsed.data : null;
   }
 
   private async loadAllPlayers(): Promise<PlayerRecord[]> {
     const map = await this.ctx.storage.list<unknown>({ prefix: 'player:' });
     const players: PlayerRecord[] = [];
-    for (const raw of map.values()) {
+    for (const [key, raw] of map) {
       const parsed = PlayerRecordSchema.safeParse(raw);
       if (parsed.success) players.push(parsed.data);
+      else logger.error('玩家记录解析失败，已跳过 {key}', { key });
     }
     return players;
   }
@@ -659,7 +660,7 @@ export class Ship implements DurableObject {
   }
 
   /** 写入系统消息，并返回可直接广播的 payload。 */
-  private async recordSystem(text: string): Promise<unknown> {
+  private async recordSystem(text: string): Promise<ServerMessage> {
     const ts = Date.now();
     await this.appendChat({ kind: 'system', text, ts });
     return { type: 'system', text, ts };
@@ -672,7 +673,7 @@ export class Ship implements DurableObject {
    * `notify` 必须定向发给本人；`system` 广播全舰。
    */
   private eventsToOutbound(events: readonly GameEvent[], to: string): Outbound[] {
-    return events.map((event) =>
+    return events.map((event): Outbound =>
       event.kind === 'notify'
         ? { to, payload: { type: 'notify', text: event.text, kind: event.level } }
         : { all: { type: 'system', text: event.text, ts: Date.now() } },
@@ -710,18 +711,18 @@ export class Ship implements DurableObject {
     }
   }
 
-  private broadcast(payload: unknown): void {
+  private broadcast(payload: ServerMessage): void {
     const text = JSON.stringify(payload);
     for (const ws of this.ctx.getWebSockets()) {
       try {
         ws.send(text);
       } catch {
-        /* 连接已失效，交给 close 处理 */
+        logger.warning('广播失败：连接已失效，交给 close 处理');
       }
     }
   }
 
-  private sendTo(name: string, payload: unknown): void {
+  private sendTo(name: string, payload: ServerMessage): void {
     const text = JSON.stringify(payload);
     for (const ws of this.ctx.getWebSockets()) {
       if (this.connectionOf(ws)?.name !== name) continue;
@@ -743,11 +744,9 @@ export class Ship implements DurableObject {
   }
 
   private connectionOf(ws: WebSocket): Connection | null {
-    const att = ws.deserializeAttachment();
-    if (typeof att !== 'object' || att === null) return null;
-    const c = att as Partial<Connection>;
-    if (typeof c.name !== 'string' || !c.name || typeof c.token !== 'string') return null;
-    return { name: c.name, token: c.token, lastChat: c.lastChat ?? 0 };
+    const parsed = ConnectionSchema.safeParse(ws.deserializeAttachment());
+    if (!parsed.success || !parsed.data.name) return null;
+    return parsed.data;
   }
 
   private async notifyRegistry(op: 'join' | 'leave', shipId: string): Promise<void> {
@@ -758,8 +757,9 @@ export class Ship implements DurableObject {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ shipId }),
       });
-    } catch {
-      /* 计数失败不影响游戏 */
+    } catch (error) {
+      // 计数失败不影响游戏，但需要能定位
+      logger.warning('Registry 计数失败 {op} {shipId}：{error}', { op, shipId, error });
     }
   }
 
@@ -775,12 +775,43 @@ export class Ship implements DurableObject {
   }
 }
 
+function welcomeMessage(
+  player: PlayerRecord,
+  now: number,
+  onlineCount: number,
+  roster: RosterEntry[],
+  chats: readonly ChatEntry[],
+): ServerMessage {
+  const message: WelcomeMessage = {
+    type: 'welcome',
+    state: selfState(player, now, onlineCount),
+    roster,
+    onlineCount,
+    chats: chats.slice(-ROOM_CHAT_HISTORY),
+    missions: MISSIONS.map((mission) => ({ ...mission })),
+    ranks: {
+      soul: SOUL_RANKS.map((r) => r.name),
+      spirit: SPIRIT_RANKS.map((r) => r.name),
+    },
+    token: player.token,
+  };
+  return message;
+}
+
+/** 仅当有文案时生成一条定向错误消息。 */
+function errorOutbound(conn: Connection, text: string): Outbound[] {
+  return text ? [{ to: conn.name, payload: { type: 'error', text } }] : [];
+}
+
 /* ============================ 输入清洗 ============================ */
+
+// oxlint-disable-next-line no-control-regex -- 清洗控制字符是刻意行为
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
 export function sanitizeName(raw: string): string {
   return String(raw)
     .trim()
-    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(CONTROL_CHARS, '')
     .slice(0, 12);
 }
 
@@ -795,7 +826,7 @@ export function sanitizeShipId(raw: string): string {
 function sanitizeChat(raw: string): string {
   return String(raw)
     .trim()
-    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(CONTROL_CHARS, '')
     .slice(0, 120);
 }
 
@@ -803,6 +834,3 @@ function isBloodline(value: string | undefined): value is BloodlineKey {
   return value === 'gold' || value === 'silver' || value === 'balance';
 }
 
-function newId(rng: Rng, prefix: string): string {
-  return `${prefix}${Math.floor(rng() * 0x1_0000_0000).toString(36)}`;
-}

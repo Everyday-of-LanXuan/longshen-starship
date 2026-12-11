@@ -1,70 +1,6 @@
-import { z } from 'zod';
-
+import type { PlayerRecord, RankView, Rng, RosterEntry, SelfState } from '../contract.ts';
 import { MAX_SPIRIT_RANK, MAX_SOUL_RANK, SOUL_RANKS, SPIRIT_RANKS } from './game-data.ts';
 import { discordOf, getBoneBonus, isAgitated, round1, soulRingsOf } from './game.ts';
-import type { PlayerRecord, Rng } from './schema.ts';
-
-/* ============================ 视图结构 ============================ */
-
-export interface RankView {
-  rank: number;
-  name: string;
-  exp: number;
-  need: number;
-  percent: number;
-  max: boolean;
-  next: string;
-}
-
-export interface BloodView {
-  gold: number;
-  silver: number;
-  discord: number;
-  agitated: boolean;
-  agitationEndsAt: number;
-  resonance: boolean;
-  buffEndsAt: number;
-  stableUntil: number;
-}
-
-export interface ActiveMissionView {
-  id: string;
-  name: string;
-  category: string;
-  endsAt: number;
-  done: boolean;
-  remainMs: number;
-}
-
-export interface SelfState {
-  id: string;
-  name: string;
-  shipId: string;
-  bloodlineKey: string;
-  bloodlineLabel: string;
-  soul: RankView;
-  spirit: RankView;
-  blood: BloodView;
-  cultivating: boolean;
-  boneBonus: number;
-  onlineCount: number;
-  rings: string[];
-  inventory: PlayerRecord['inventory'];
-  activeMission: ActiveMissionView | null;
-  stats: PlayerRecord['stats'];
-  calmCooldownEndsAt: number;
-}
-
-export interface RosterEntry {
-  id: string;
-  name: string;
-  bloodlineLabel: string;
-  soulRank: string;
-  spiritRank: string;
-  cultivating: boolean;
-  agitated: boolean;
-  online: boolean;
-}
 
 function rankView(
   rank: number,
@@ -154,13 +90,6 @@ export function sortRoster(list: RosterEntry[]): RosterEntry[] {
   return list.sort(
     (a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'zh'),
   );
-}
-
-/* ============================ 入站校验 ============================ */
-
-export function safeParseOrNull<T>(schema: z.ZodType<T>, value: unknown): T | null {
-  const parsed = schema.safeParse(value);
-  return parsed.success ? parsed.data : null;
 }
 
 /* ============================ 小工具 ============================ */

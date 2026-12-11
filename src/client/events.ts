@@ -5,22 +5,22 @@ import { toast } from './ui.ts';
 import { clearSave, saveGame } from './storage.ts';
 import { renderAll, renderChatBody, switchTab } from './render.ts';
 import type { BagTab, Tab } from './state.ts';
-import type { BloodlineKey } from '../server/protocol.ts';
+import type { BloodlineKey } from '../contract.ts';
 
 export function bindEvents(): void {
   document.addEventListener('click', (event) => {
-    const target = event.target as Element | null;
+    const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
     const tabBtn = target.closest<HTMLElement>('#tabs .tab');
     if (tabBtn) {
-      switchTab((tabBtn.dataset.tab ?? 'create') as Tab);
+      switchTab(tabOf(tabBtn.dataset.tab));
       return;
     }
     const link = target.closest<HTMLElement>('[data-tab-link]');
     if (link) {
       event.preventDefault();
-      switchTab((link.dataset.tabLink ?? 'create') as Tab);
+      switchTab(tabOf(link.dataset.tabLink));
       return;
     }
     const actionEl = target.closest<HTMLElement>('[data-action]');
@@ -36,7 +36,7 @@ export function bindEvents(): void {
       case 'cultivate': {
         const active = actionEl.dataset.active === '1';
         if (send({ type: 'cultivate', active })) {
-          (actionEl as HTMLButtonElement).disabled = true;
+          if (actionEl instanceof HTMLButtonElement) actionEl.disabled = true;
         } else {
           toast('连接已断开，正在重连…', 'danger');
         }
@@ -44,19 +44,19 @@ export function bindEvents(): void {
       }
       case 'calm':
         if (send({ type: 'calm', targetId: actionEl.dataset.id ?? '' })) {
-          (actionEl as HTMLButtonElement).disabled = true;
+          if (actionEl instanceof HTMLButtonElement) actionEl.disabled = true;
         }
         return;
       case 'accept':
         if (send({ type: 'acceptMission', missionId: actionEl.dataset.id ?? '' })) {
-          (actionEl as HTMLButtonElement).disabled = true;
+          if (actionEl instanceof HTMLButtonElement) actionEl.disabled = true;
         }
         return;
       case 'claim':
         send({ type: 'claimMission' });
         return;
       case 'bag':
-        state.bagTab = (actionEl.dataset.bag ?? 'bones') as BagTab;
+        state.bagTab = bagTabOf(actionEl.dataset.bag);
         renderAll();
         return;
       case 'bone':
@@ -74,7 +74,8 @@ export function bindEvents(): void {
   });
 
   document.addEventListener('submit', (event) => {
-    const form = event.target as HTMLFormElement;
+    const form = event.target instanceof HTMLFormElement ? event.target : null;
+    if (!form) return;
 
     if (form.id === 'join-form') {
       event.preventDefault();
@@ -93,7 +94,7 @@ export function bindEvents(): void {
       const picked = document.querySelector<HTMLInputElement>(
         'input[name="bloodline"]:checked',
       );
-      const bloodline = (picked?.value ?? 'balance') as BloodlineKey;
+      const bloodline = bloodlineOf(picked?.value);
       const payload = {
         name: name.slice(0, 12),
         shipId: shipId.toUpperCase().slice(0, 12),
@@ -206,6 +207,38 @@ export function bindEvents(): void {
       }
     }
   }, 1000);
+}
+
+function tabOf(raw: string | undefined): Tab {
+  switch (raw) {
+    case 'cultivate':
+    case 'missions':
+    case 'archive':
+    case 'chat':
+      return raw;
+    default:
+      return 'create';
+  }
+}
+
+function bagTabOf(raw: string | undefined): BagTab {
+  switch (raw) {
+    case 'materials':
+    case 'spirits':
+      return raw;
+    default:
+      return 'bones';
+  }
+}
+
+function bloodlineOf(raw: string | undefined): BloodlineKey {
+  switch (raw) {
+    case 'gold':
+    case 'silver':
+      return raw;
+    default:
+      return 'balance';
+  }
 }
 
 /** 初始化：回填存档、刷新界面、建立连接。 */

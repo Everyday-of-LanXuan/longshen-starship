@@ -1,3 +1,7 @@
+import { z } from 'zod';
+
+const ShipIdBodySchema = z.object({ shipId: z.string().max(64) });
+
 /**
  * 全局计数对象。
  *
@@ -7,7 +11,11 @@
  * 计数必须落盘：DO 会被回收，内存里的 Map 撑不过一次休眠。
  */
 export class Registry implements DurableObject {
-  private constructor(private readonly ctx: DurableObjectState) {}
+  private readonly ctx: DurableObjectState;
+
+  constructor(ctx: DurableObjectState) {
+    this.ctx = ctx;
+  }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -46,7 +54,6 @@ export class Registry implements DurableObject {
 }
 
 function readShipId(body: unknown): string {
-  if (body === null || typeof body !== 'object') return '';
-  const value = (body as { shipId?: unknown }).shipId;
-  return typeof value === 'string' ? value : '';
+  const parsed = ShipIdBodySchema.safeParse(body);
+  return parsed.success ? parsed.data.shipId : '';
 }

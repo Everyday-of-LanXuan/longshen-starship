@@ -1,27 +1,28 @@
 {
-  // 浏览器端：原生 ESM，无打包器。TS 只做类型检查与扩展名改写。
+  // 浏览器端：esbuild 打包 `src/client/main.ts`（含 zod 契约）→ public/js/client/main.js。
+  // TS 只做类型检查；产物由 `pnpm build:client` 生成，不再依赖 tsc 的扩展名改写。
   "compilerOptions": {
     "target": "es2022",
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["es2022", "dom", "dom.iterable"],
     "types": [],
+    "noEmit": true,
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
 
-    "outDir": "public/js",
-    "rootDir": "src",
     "allowImportingTsExtensions": true,
-    "rewriteRelativeImportExtensions": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "moduleDetection": "force",
-    "skipLibCheck": true
+    "noUncheckedSideEffectImports": true,
+    "erasableSyntaxOnly": true
   },
-  "include": ["src/client/**/*.ts", "src/server/protocol.ts"]
+  "include": ["src/client/**/*.ts", "src/contract.ts"]
 }

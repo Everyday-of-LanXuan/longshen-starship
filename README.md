@@ -15,9 +15,10 @@
 | 运行时 | Cloudflare Workers + Durable Objects（SQLite 存储、WebSocket Hibernation API） |
 | 静态资源 | Workers Assets 直接分发，不进入 Worker |
 | 后端语言 | TypeScript（strict）+ zod 校验一切入站消息 |
-| 前端语言 | TypeScript，编译为原生 ESM，**不引入打包器** |
+| 前端语言 | TypeScript，esbuild 打包为原生 ESM（zod 契约一并打进包里） |
 | 样式 | 独立 `public/styles.css`，不在 HTML 内联 |
-| 工具链 | Node 26 + pnpm（`.nvmrc` / `packageManager` 锁定） |
+| 工具链 | Node 26 + pnpm（`.nvmrc` / `packageManager` 锁定）+ oxlint |
+| 日志 | LogTape（仅服务端，默认 console sink） |
 
 架构要点：每艘星舰是一个 Durable Object；**没有任何定时器**，进度按「固定 2 秒步长惰性回放」推进，
 DO 空闲时休眠、不计时长费用。
@@ -29,7 +30,8 @@ pnpm install
 pnpm dev            # http://127.0.0.1:8787
 ```
 
-`pnpm dev` 会先执行 `build:client` 把前端 TS 编译到 `public/js/`，再启动 `wrangler dev`。
+`pnpm dev` 会先执行 `build:client` 用 esbuild 把前端打包到 `public/js/client/main.js`，
+再启动 `wrangler dev`。
 本地数据落在 `.wrangler/state`，重启进程不会丢。
 
 ## 常用命令
@@ -37,9 +39,11 @@ pnpm dev            # http://127.0.0.1:8787
 | 命令 | 作用 |
 |---|---|
 | `pnpm dev` | 本地启动（自动编译前端） |
-| `pnpm build:client` | 只编译前端 TS → `public/js/` |
+| `pnpm build:client` | 只打包前端 → `public/js/client/main.js` |
 | `pnpm test` | 数值对账单测（`node --test`） |
 | `pnpm typecheck` | Worker / 测试 / 前端三套 tsconfig 全量检查 |
+| `pnpm lint` | oxlint（any / 非空断言 / console / 前端跨界 import） |
+| `pnpm check` | typecheck + lint + test 一次跑完 |
 | `node test/e2e.mjs http://127.0.0.1:8787` | 端到端冒烟（**需先 `pnpm dev`**） |
 | `pnpm deploy` | 部署到 Cloudflare |
 
@@ -97,7 +101,7 @@ public/
   styles.css        全部样式
   js/               前端编译产物（gitignore，由 pnpm build:client 生成）
 src/
-  client/           前端 TypeScript 源码（原生 ESM，无打包器）
+  client/           前端 TypeScript 源码（esbuild 打包为原生 ESM）
     main.ts         入口：绑定事件 → 初始化 → 连接
     net.ts          WebSocket 连接、重连退避、join/sync 发送
     messages.ts     服务端消息分发
@@ -106,6 +110,7 @@ src/
     state.ts        UI 状态类型与常量
     app.ts          状态单例
     storage.ts      localStorage 存档
+    guards.ts       入站消息 / 存档的 zod 校验
     dom.ts / ui.ts  DOM 与提示、日志小工具
   server/           Worker 端
     worker.ts       fetch 入口：/ws、/api/*、其余交给 Assets
@@ -113,11 +118,11 @@ src/
     registry.ts     Registry Durable Object：/healthz 的全局计数
     game.ts         纯游戏逻辑（时钟与随机源注入，可单测）
     game-data.ts    等级表、委托表、魂骨表等原版数值
-    schema.ts       zod 持久化结构与入站消息协议
-    protocol.ts     前后端共享的消息类型
+    log.ts          LogTape 配置与 appLogger
     view.ts         服务端视图（state / roster）
+  contract.ts       前后端唯一契约：zod 结构 + 派生类型
 scripts/
-  build-client.mjs  前端编译脚本
+  build-client.mjs  前端打包脚本（esbuild）
 test/
   game.test.ts      数值一致性与边界测试
   e2e.mjs           端到端冒烟脚本

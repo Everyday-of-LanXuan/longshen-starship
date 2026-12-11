@@ -4,6 +4,8 @@
  * 全部数值逐字搬自 Node 版 server.js，任何调整都算改变游戏平衡。
  */
 
+import type { MissionDef } from '../contract.ts';
+
 export interface RankDef {
   readonly name: string;
   /** 升入下一阶所需的经验；最高阶为 0。 */
@@ -36,26 +38,6 @@ export const SPIRIT_RANKS: readonly RankDef[] = [
 
 export const MAX_SOUL_RANK = SOUL_RANKS.length - 1;
 export const MAX_SPIRIT_RANK = SPIRIT_RANKS.length - 1;
-
-export interface MissionRewards {
-  readonly crystals: number;
-  readonly boneMats: number;
-  readonly essence: number;
-  readonly boneChance: number;
-}
-
-export interface MissionDef {
-  readonly id: string;
-  readonly category: string;
-  readonly scene: string;
-  readonly name: string;
-  readonly desc: string;
-  readonly seconds: number;
-  readonly soulReq: number;
-  readonly spiritReq: number;
-  readonly tier: number;
-  readonly rewards: MissionRewards;
-}
 
 export const MISSIONS: readonly MissionDef[] = [
   {

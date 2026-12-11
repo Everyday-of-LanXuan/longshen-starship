@@ -24,7 +24,7 @@ import {
   makePlayer,
   settle,
 } from '../src/server/game.ts';
-import type { GameEvent, PlayerRecord, Rng } from '../src/server/schema.ts';
+import type { GameEvent, PlayerRecord, Rng } from '../src/contract.ts';
 
 /** 确定性随机源（LCG），保证两次运行得到同一序列。 */
 function seededRng(seed: number): Rng {

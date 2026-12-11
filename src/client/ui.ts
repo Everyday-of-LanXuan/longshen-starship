@@ -6,7 +6,11 @@ import { state } from './app.ts';
 export function toast(text: string, kind?: ToastKind): void {
   const box = $('#toasts');
   if (!box) return;
-  while (box.children.length >= 3) box.removeChild(box.firstChild as Node);
+  while (box.children.length >= 3) {
+    const first = box.firstChild;
+    if (!first) break;
+    box.removeChild(first);
+  }
   const el = document.createElement('div');
   el.className = `toast${kind ? ` ${kind}` : ''}`;
   el.textContent = text;

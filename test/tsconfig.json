@@ -10,14 +10,23 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
 
     "noEmit": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "moduleDetection": "force",
     "allowImportingTsExtensions": true,
-    "skipLibCheck": true
+    "noUncheckedSideEffectImports": true,
+    "erasableSyntaxOnly": true
   },
-  "include": ["./**/*.ts", "../src/server/game.ts", "../src/server/game-data.ts", "../src/server/schema.ts"]
+  "include": [
+    "./**/*.ts",
+    "../src/contract.ts",
+    "../src/server/game.ts",
+    "../src/server/game-data.ts"
+  ]
 }

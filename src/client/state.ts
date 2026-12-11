@@ -1,10 +1,10 @@
 import type {
-  BloodlineKey,
   ChatEntry,
   MissionDef,
   RosterEntry,
+  SavedIdentity,
   SelfState,
-} from '../server/protocol.ts';
+} from '../contract.ts';
 
 export type ConnMode = 'idle' | 'pending' | 'online' | 'offline';
 export type Tab = 'create' | 'cultivate' | 'missions' | 'archive' | 'chat';
@@ -12,24 +12,9 @@ export type BagTab = 'bones' | 'materials' | 'spirits';
 export type ToastKind = 'gold' | 'success' | 'danger';
 export type LogKind = 'info' | 'success' | 'danger' | 'levelup';
 
-export interface SavedIdentity {
-  name: string;
-  shipId: string;
-  bloodline: BloodlineKey;
-  token: string;
-}
-
 export interface LogEntry {
   text: string;
   kind: LogKind;
-  ts: number;
-}
-
-export interface ChatState {
-  kind: 'chat' | 'system';
-  id?: string;
-  name?: string;
-  text: string;
   ts: number;
 }
 
@@ -45,7 +30,7 @@ export interface AppState {
   roster: RosterEntry[];
   missions: MissionDef[];
   ranks: { soul: string[]; spirit: string[] };
-  chats: ChatState[];
+  chats: ChatEntry[];
   log: LogEntry[];
   tab: Tab;
   bagTab: BagTab;
@@ -80,5 +65,3 @@ export const DEFAULT_SPIRIT_RANKS = [
   '灵虚境',
   '神元境',
 ];
-
-export type { ChatEntry };

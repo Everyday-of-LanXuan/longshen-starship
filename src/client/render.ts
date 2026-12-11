@@ -1,4 +1,4 @@
-import type { RosterEntry, SelfState } from '../server/protocol.ts';
+import type { ChatEntry, RosterEntry, SelfState } from '../contract.ts';
 import { $, $$, esc, fmtTime, formatRemain, secondsLeft } from './dom.ts';
 import { toast } from './ui.ts';
 import { state } from './app.ts';
@@ -27,7 +27,7 @@ export function renderHeader(): void {
 
 export function renderTabs(): void {
   $$('#tabs .tab').forEach((btn) => {
-    const active = (btn as HTMLElement).dataset.tab === state.tab;
+    const active = btn.dataset.tab === state.tab;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
@@ -512,7 +512,7 @@ export function renderChatRoster(): void {
     .join('');
 }
 
-function createChatNode(entry: ChatStateLike): HTMLElement {
+function createChatNode(entry: ChatEntry): HTMLElement {
   if (entry.kind === 'system') {
     const wrap = document.createElement('div');
     wrap.className = 'msg system';
@@ -528,7 +528,7 @@ function createChatNode(entry: ChatStateLike): HTMLElement {
   const meta = document.createElement('div');
   meta.className = 'meta';
   const name = document.createElement('b');
-  name.textContent = `${entry.name ?? ''}${own ? '（你）' : ''}`;
+  name.textContent = `${entry.name}${own ? '（你）' : ''}`;
   const time = document.createElement('time');
   time.textContent = fmtTime(entry.ts);
   meta.appendChild(name);
@@ -540,19 +540,14 @@ function createChatNode(entry: ChatStateLike): HTMLElement {
   return wrap;
 }
 
-interface ChatStateLike {
-  kind: 'chat' | 'system';
-  id?: string;
-  name?: string;
-  text: string;
-  ts: number;
-}
-
-export function appendChatNode(entry: ChatStateLike): void {
+export function appendChatNode(entry: ChatEntry): void {
   const log = $('#chat-log');
   if (!log) return;
   log.appendChild(createChatNode(entry));
-  while (log.children.length > 200) log.removeChild(log.firstChild as Node);
+  while (log.children.length > 200) {
+    if (!log.firstChild) break;
+    log.removeChild(log.firstChild);
+  }
 }
 
 export function renderChat(): void {
