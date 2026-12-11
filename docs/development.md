@@ -121,7 +121,8 @@ this.enqueue(() => this.dispatch(...))
 
 ## 5. 消息协议
 
-类型定义在 `src/server/protocol.ts`（前后端共享）与 `src/server/schema.ts`（zod 运行时校验）。
+全部结构定义在 `src/contract.ts`：zod schema 是唯一真相，类型由 `z.infer` 派生。
+前端用 `src/client/guards.ts` 的 `parseServerMessage()` 做运行时校验。
 
 ### 客户端 → 服务端
 
@@ -145,44 +146,52 @@ this.enqueue(() => this.dispatch(...))
 
 **新增消息类型的步骤：**
 
-1. `src/server/schema.ts` 的 `InboundMessageSchema` 加一条（zod），得到运行时校验。
-2. `src/server/protocol.ts` 的 `ClientMessage` / `ServerMessage` 加类型（前端使用）。
-3. `src/server/ship.ts` 的 `dispatch` 里加分支，写好纯逻辑到 `src/server/game.ts`，handler 只负责读写与广播。
-4. 前端 `src/client/events.ts` 里发消息，`src/client/messages.ts` 里处理回包。
+1. `src/contract.ts`：入站消息加进 `InboundMessageSchema`（`z.strictObject`），出站消息加进
+   `ServerMessageSchema`。类型随 `z.infer` 自动产生，不要再手写 interface。
+2. `src/server/ship.ts` 的 `dispatch` 里加分支，写好纯逻辑到 `src/server/game.ts`，handler 只负责读写与广播。
+3. 前端 `src/client/events.ts` 里发消息，`src/client/messages.ts` 里处理回包；
+   入站校验自动由 `guards.ts` 的 `parseServerMessage()` 覆盖。
 
 ## 6. 前后端共享的类型
 
-`src/server/protocol.ts` 只放**接口类型**，不含运行时逻辑，因此可以被 Worker 与浏览器共用：
+`src/contract.ts` 是唯一契约，zod schema 与派生类型都在这里，Worker 与浏览器共用：
 
-- Worker：`src/server/view.ts` 的返回值与之对齐（`SelfState` / `RosterEntry`）。
-- 浏览器：`src/client/*.ts` 全部 `import type`，编译后不会产出任何引用。
+- Worker：`src/server/view.ts` 的返回值直接标注为契约类型（`SelfState` / `RosterEntry`）。
+- 浏览器：`src/client/*.ts` 用 `import type` 引用类型；`src/client/guards.ts` 运行时 import
+  `ServerMessageSchema`，由 esbuild 打进前端包。
 
-注意：前端**不引入 zod**，校验只在服务端做。前端对服务端消息按类型信任。
+边界规则：
+
+- 入站消息、HTTP body、DO attachment、`localStorage` 用 `z.strictObject` + `safeParse`。
+- 持久化记录（`PlayerRecord` / `ChatEntry`）用 `z.object`：旧档多余字段被剥离，不判无效。
+- 前端**不手写**任何协议类型；新增字段先改 `contract.ts`。
 
 ## 7. 前端构建
 
-没有打包器，用浏览器原生 ESM：
+用 esbuild 打成一个原生 ESM 文件，浏览器直接加载、无需额外运行时：
 
 ```bash
-pnpm build:client   # tsc -p tsconfig.client.json → public/js/
+pnpm build:client   # scripts/build-client.mjs → public/js/client/main.js
 ```
 
-- `src/client/**/*.ts` 里的 `import './x.ts'` 由 TS 的 `rewriteRelativeImportExtensions`
-  自动改写成 `.js`，浏览器可直接加载。
+- 入口是 `src/client/main.ts`，`bundle: true`，zod 契约与守卫一并打进产物
+  （约 790 KB，gzip 约 130 KB）。
 - 产物 `public/js/` **不入库**，`wrangler dev` 与 `deploy` 会通过 `build.command` 自动执行。
-- `scripts/build-client.mjs` 在编译后删掉 `protocol.js`（纯类型模块，产物为空壳）。
 - HTML 里只有一行 `<script type="module" src="/js/client/main.js">`。
+- 类型检查由 `tsconfig.client.json` 负责（`noEmit`），与打包解耦。
 
 ### 三套 tsconfig
 
 | 文件 | 覆盖 | 类型来源 |
 |---|---|---|
-| `tsconfig.json` | `src/server/**` | `@cloudflare/workers-types` |
-| `tsconfig.client.json` | `src/client/**` + `src/server/protocol.ts` | DOM |
-| `test/tsconfig.json` | `test/**` + 引用到的 `src/server/` 纯逻辑 | Node |
+| `tsconfig.json` | `src/server/**` + `src/contract.ts` | `@cloudflare/workers-types` |
+| `tsconfig.client.json` | `src/client/**` + `src/contract.ts` | DOM |
+| `test/tsconfig.json` | `test/**` + `src/contract.ts` + 纯逻辑 | Node |
 
 三者必须分开：Workers 类型与 DOM 类型、Node 类型存在全局声明冲突。
-`pnpm typecheck` 会把三套都跑一遍。
+三份配置都开启同一组严格项（`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、
+`noImplicitOverride`、`noFallthroughCasesInSwitch`、`noUnused*`、`erasableSyntaxOnly`），
+且不设 `skipLibCheck`。`pnpm typecheck` 会把三套都跑一遍。
 
 ## 8. 测试
 
@@ -196,6 +205,12 @@ pnpm test
 ```
 
 新增玩法逻辑时，**先在这里加一条测试**，再改实现。
+
+### 静态检查
+
+`pnpm lint` 用 oxlint，规则见 `.oxlintrc.json`：禁 `any`、非空断言、`console`、`@ts-ignore`
+（`@ts-expect-error` 必须带说明），并禁止前端 import 服务端运行时代码 / zod / LogTape。
+`pnpm check` = typecheck + lint + test。
 
 ### 端到端（`test/e2e.mjs`）
 
@@ -231,7 +246,7 @@ node test/e2e.mjs http://127.0.0.1:8787
 
 | 文件 | 触发 | 做什么 |
 |---|---|---|
-| `.github/workflows/ci.yml` | PR 到 `main` | typecheck → build:client → test → `wrangler deploy --dry-run` |
+| `.github/workflows/ci.yml` | PR 到 `main` | typecheck → build:client → lint → test → `wrangler deploy --dry-run` |
 | `.github/workflows/deploy.yml` | push 到 `main` | typecheck → test → `wrangler deploy` |
 
 PR 只验证，**不部署**；只有合并进 `main` 才会真正发布。这样分支上的实验不会污染线上。
