@@ -1,0 +1,321 @@
+﻿/**
+ * 状态宿主：每艘星舰一个 Durable Object。
+ * - 所有 handler 经 enqueue() 串行执行，避免 read-modify-write 丢更新。
+ * - 禁止任何定时器 / alarm：状态推进只走 settle() 惰性回放。
+ * - 身份只存 WebSocket attachment，实例字段在休眠唤醒后会重置。
+ */
+import type {
+  ActionKey, BossRecord, ChatEntry, ErrorCode, PlayerRecord, RegionKey, ServerMessage,
+} from '../contract.ts';
+import {
+  BossRecordSchema, ChatEntrySchema, ClientMessageSchema, ConnectionSchema,
+  PlayerRecordSchema, RegionKeySchema,
+} from '../contract.ts';
+import { appLogger } from './log.ts';
+import {
+  clampChat, clampName, createPlayer, doAction, hitBoss, makeBoss, move,
+  settle, settleBoss, teleport,
+} from './game.ts';
+import { LIMITS, REGIONS, TELEPORT } from './game-data.ts';
+import { bossState, rosterEntry, selfState } from './view.ts';
+
+export type ShipEnv = {
+  SHIPS: DurableObjectNamespace;
+};
+
+type Session = { name: string; socket: WebSocket };
+
+const PLAYER_PREFIX = 'player:';
+const CHAT_KEY = 'chat';
+const BOSS_KEY = 'boss';
+
+export class Ship implements DurableObject {
+  private readonly state: DurableObjectState;
+  private readonly logger = appLogger('ship');
+  private readonly sessions = new Map<string, Session>();
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(state: DurableObjectState, _env: ShipEnv) {
+    this.state = state;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('Upgrade') !== 'websocket') {
+      return new Response('expected websocket', { status: 426 });
+    }
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    server.accept();
+    this.attach(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** 串行队列：await storage 会让出执行，绕过队列会产生丢更新。 */
+  private enqueue(task: () => Promise<void>): void {
+    this.queue = this.queue.then(task).catch((error: unknown) => {
+      this.logger.error('handler 失败: {error}', { error });
+    });
+  }
+
+  private attach(socket: WebSocket): void {
+    socket.addEventListener('message', (event) => {
+      const raw = typeof event.data === 'string' ? event.data : '';
+      this.enqueue(() => this.onMessage(socket, raw));
+    });
+    socket.addEventListener('close', () => {
+      this.enqueue(() => this.onClose(socket));
+    });
+    socket.addEventListener('error', () => {
+      this.enqueue(() => this.onClose(socket));
+    });
+  }
+
+  private connectionOf(socket: WebSocket): { name: string; lastChatAt: number } | undefined {
+    const parsed = ConnectionSchema.safeParse(socket.deserializeAttachment());
+    return parsed.success ? parsed.data : undefined;
+  }
+
+  private send(socket: WebSocket, message: ServerMessage): void {
+    try {
+      socket.send(JSON.stringify(message));
+    } catch (error) {
+      this.logger.warn('发送失败: {error}', { error });
+    }
+  }
+
+  private error(socket: WebSocket, code: ErrorCode, text: string): void {
+    this.send(socket, { type: 'error', code, text });
+  }
+
+  private async loadRecord(name: string): Promise<PlayerRecord | undefined> {
+    const raw = await this.state.storage.get<unknown>(`${PLAYER_PREFIX}${name}`);
+    if (raw === undefined) return undefined;
+    const parsed = PlayerRecordSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.logger.warn('存档损坏，按新档处理: {name}', { name });
+      return undefined;
+    }
+    return parsed.data;
+  }
+
+  private async saveRecord(record: PlayerRecord): Promise<void> {
+    await this.state.storage.put(`${PLAYER_PREFIX}${record.name}`, record);
+  }
+
+  private async loadAll(): Promise<PlayerRecord[]> {
+    const entries = await this.state.storage.list<unknown>({ prefix: PLAYER_PREFIX });
+    const records: PlayerRecord[] = [];
+    for (const [key, value] of entries) {
+      const parsed = PlayerRecordSchema.safeParse(value);
+      if (parsed.success) {
+        records.push(parsed.data);
+      } else {
+        this.logger.warn('跳过损坏存档: {key}', { key });
+      }
+    }
+    return records;
+  }
+
+  private async loadChat(): Promise<ChatEntry[]> {
+    const raw = await this.state.storage.get<unknown>(CHAT_KEY);
+    const parsed = ChatEntrySchema.array().safeParse(raw ?? []);
+    return parsed.success ? parsed.data : [];
+  }
+
+  private async loadBoss(now: number): Promise<BossRecord> {
+    const raw = await this.state.storage.get<unknown>(BOSS_KEY);
+    const parsed = BossRecordSchema.safeParse(raw);
+    const boss = parsed.success ? parsed.data : makeBoss(now);
+    return settleBoss(boss, now);
+  }
+
+  private async broadcastRoster(): Promise<void> {
+    const records = await this.loadAll();
+    const roster = records.map((record) => rosterEntry(record, this.sessions.has(record.name)));
+    for (const session of this.sessions.values()) {
+      this.send(session.socket, { type: 'roster', roster });
+    }
+  }
+
+  private async onMessage(socket: WebSocket, raw: string): Promise<void> {
+    let payload: unknown;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return this.error(socket, 'BAD_INPUT', '消息不是合法 JSON。');
+    }
+
+    const parsed = ClientMessageSchema.safeParse(payload);
+    if (!parsed.success) {
+      return this.error(socket, 'BAD_INPUT', '消息格式不正确。');
+    }
+    const message = parsed.data;
+    const now = Date.now();
+    const rng = Math.random;
+
+    const connection = this.connectionOf(socket);
+    if (!connection) {
+      if (message.type !== 'login') {
+        return this.error(socket, 'NOT_LOGGED_IN', '尚未登录。');
+      }
+      return this.login(socket, message.name, message.soul, now);
+    }
+
+    switch (message.type) {
+      case 'login':
+        return this.error(socket, 'BAD_INPUT', '已经登录。');
+      case 'move':
+        return this.onMove(socket, connection.name, message.x, message.y, now, rng);
+      case 'chat':
+        return this.onChat(socket, connection, message.text, now);
+      case 'action':
+        return this.onAction(socket, connection.name, message.action, now, rng);
+      case 'teleport':
+        return this.onTeleport(socket, connection.name, message.region, now, rng);
+    }
+  }
+
+  private async login(socket: WebSocket, rawName: string, soul: PlayerRecord['soul'], now: number) {
+    const name = clampName(rawName);
+    if (!name) return this.error(socket, 'BAD_INPUT', '请输入魂师名讳。');
+    if (this.sessions.has(name)) return this.error(socket, 'NAME_TAKEN', '该名讳已被使用。');
+
+    const existing = await this.loadRecord(name);
+    let record = existing ?? createPlayer(name, soul, now);
+    if (existing) record = settle(record, now, Math.random);
+    record = { ...record, lastSeenAt: now };
+
+    await this.saveRecord(record);
+    socket.serializeAttachment({ name, lastChatAt: 0 });
+    this.sessions.set(name, { name, socket });
+
+    const boss = await this.loadBoss(now);
+    const chat = await this.loadChat();
+    const records = await this.loadAll();
+    const roster = records.map((entry) => rosterEntry(entry, this.sessions.has(entry.name)));
+
+    this.send(socket, {
+      type: 'welcome',
+      self: selfState(record, now),
+      regions: [...REGIONS],
+      teleport: TELEPORT,
+      roster,
+      chat,
+      boss: bossState(boss),
+    });
+    await this.broadcastRoster();
+    this.logger.info('登舰 {name}', { name });
+  }
+
+  private async onMove(
+    socket: WebSocket,
+    name: string,
+    x: number,
+    y: number,
+    now: number,
+    rng: () => number,
+  ): Promise<void> {
+    const existing = await this.loadRecord(name);
+    if (!existing) return this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+    const next = move(settle(existing, now, rng), x, y);
+    await this.saveRecord(next);
+    await this.broadcastRoster();
+  }
+
+  private async onChat(
+    socket: WebSocket,
+    connection: { name: string; lastChatAt: number },
+    rawText: string,
+    now: number,
+  ): Promise<void> {
+    if (now - connection.lastChatAt < LIMITS.chatIntervalMs) {
+      return this.error(socket, 'CHAT_TOO_FAST', '发言太快，请稍候。');
+    }
+    const text = clampChat(rawText);
+    if (!text) return;
+
+    socket.serializeAttachment({ name: connection.name, lastChatAt: now });
+    const entry: ChatEntry = { name: connection.name, text, at: now };
+    const history = await this.loadChat();
+    history.push(entry);
+    while (history.length > LIMITS.chatHistory) history.shift();
+    await this.state.storage.put(CHAT_KEY, history);
+
+    for (const session of this.sessions.values()) {
+      this.send(session.socket, { type: 'chat', entry });
+    }
+  }
+
+  private async onAction(
+    socket: WebSocket,
+    name: string,
+    action: ActionKey,
+    now: number,
+    rng: () => number,
+  ): Promise<void> {
+    const existing = await this.loadRecord(name);
+    if (!existing) return this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+    const settled = settle(existing, now, rng);
+
+    if (action === 'boss') {
+      const boss = await this.loadBoss(now);
+      const outcome = hitBoss(settled, boss, now, rng);
+      if (outcome.code) {
+        return this.error(socket, outcome.code, outcome.notice?.text ?? '无法攻击。');
+      }
+      await this.state.storage.put(BOSS_KEY, outcome.boss);
+      await this.saveRecord(outcome.record);
+      this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
+      for (const session of this.sessions.values()) {
+        this.send(session.socket, { type: 'boss', boss: bossState(outcome.boss) });
+      }
+      if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
+      return;
+    }
+
+    const outcome = doAction(settled, action, now, rng);
+    if (outcome.code) {
+      return this.error(socket, outcome.code, outcome.notice?.text ?? '行动失败。');
+    }
+    await this.saveRecord(outcome.record);
+    this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
+    if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
+    await this.broadcastRoster();
+  }
+
+  private async onTeleport(
+    socket: WebSocket,
+    name: string,
+    region: RegionKey,
+    now: number,
+    rng: () => number,
+  ): Promise<void> {
+    const target = RegionKeySchema.safeParse(region);
+    if (!target.success) return this.error(socket, 'BAD_INPUT', '未知区域。');
+
+    const existing = await this.loadRecord(name);
+    if (!existing) return this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+    const settled = settle(existing, now, rng);
+    const outcome = teleport(settled, target.data, now);
+    if (outcome.code) {
+      return this.error(socket, outcome.code, outcome.notice?.text ?? '传送失败。');
+    }
+    await this.saveRecord(outcome.record);
+    this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
+    if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
+    await this.broadcastRoster();
+    this.logger.info('传送 {name} → {region}', { name, region: target.data });
+  }
+
+  private async onClose(socket: WebSocket): Promise<void> {
+    const connection = this.connectionOf(socket);
+    if (!connection) return;
+    this.sessions.delete(connection.name);
+    const record = await this.loadRecord(connection.name);
+    if (record) {
+      await this.saveRecord({ ...record, lastSeenAt: Date.now(), cultivating: false });
+    }
+    await this.broadcastRoster();
+  }
+}

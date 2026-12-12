@@ -1,0 +1,131 @@
+/**
+ * 数值对账与结算回放单测。
+ * 纯逻辑必须注入 now / rng，禁止用 sleep 推进状态。
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import {
+  addSoulExp, createPlayer, doAction, hitBoss, makeBoss, settle, settleBoss, teleport,
+} from '../src/server/game.ts';
+import {
+  BOSS, SETTLE_STEP_MS, TELEPORT, expNeed, titleOf,
+} from '../src/server/game-data.ts';
+
+/** 固定种子 LCG：单测不允许使用 Math.random。 */
+function lcg(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+test('回放按整 2 秒步推进', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 1_000);
+  const cultivating = { ...base, cultivating: true };
+  const rng = lcg(1);
+  const settled = settle(cultivating, 1_000 + SETTLE_STEP_MS * 2, rng);
+
+  const perStep = 6 + 1 * 0.8;
+  assert.equal(settled.exp, perStep * 2);
+  assert.equal(settled.lastSettleAt, 1_000 + SETTLE_STEP_MS * 2);
+});
+
+test('不足一个步长不结算，锚点不前进', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 1_000), cultivating: true };
+  const settled = settle(base, 1_000 + SETTLE_STEP_MS - 1, lcg(2));
+  assert.equal(settled.exp, 0);
+  assert.equal(settled.lastSettleAt, 1_000);
+});
+
+test('升级时 exp 归零并丢弃溢出', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const need = expNeed(1);
+  const leveled = addSoulExp(base, need + 50, lcg(3));
+  assert.equal(leveled.level, 2);
+  assert.equal(leveled.exp, 0);
+});
+
+test('每 10 级凝聚魂环', () => {
+  let record = createPlayer('蓝轩宇', 'twin', 0);
+  const rng = lcg(4);
+  for (let step = 0; step < 9; step += 1) {
+    record = addSoulExp(record, expNeed(record.level), rng);
+  }
+  assert.equal(record.level, 10);
+  assert.equal(record.rings.length, 1);
+});
+
+test('传送扣费与冷却', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const now = 10_000;
+  const outcome = teleport(base, 'shrek', now);
+  assert.equal(outcome.code, undefined);
+  assert.equal(outcome.record.crystals, base.crystals - TELEPORT.cost);
+  assert.equal(outcome.record.region, 'shrek');
+  assert.equal(outcome.record.cooldowns['teleport'], now + TELEPORT.cooldownSec * 1000);
+});
+
+test('魂币不足时拒绝传送', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), crystals: 0 };
+  const outcome = teleport(base, 'shrek', 10_000);
+  assert.equal(outcome.code, 'NO_CRYSTALS');
+  assert.equal(outcome.record.region, 'plain');
+});
+
+test('传送冷却拦截', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), cooldowns: { teleport: 20_000 } };
+  const outcome = teleport(base, 'shrek', 10_000);
+  assert.equal(outcome.code, 'COOLDOWN');
+});
+
+test('区域行动限制与冷却', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const rng = lcg(5);
+
+  const locked = doAction(base, 'cultivate', 0, rng);
+  assert.equal(locked.code, 'REGION_LOCKED');
+
+  const first = doAction(base, 'mission', 0, rng);
+  assert.equal(first.code, undefined);
+  assert.equal(first.record.crystals, base.crystals + 25);
+
+  const again = doAction(first.record, 'mission', 1_000, rng);
+  assert.equal(again.code, 'COOLDOWN');
+});
+
+test('世界 Boss 惰性重生', () => {
+  const boss = { ...makeBoss(0), hp: 0, dead: true, respawnAt: 1_000 };
+  assert.equal(settleBoss(boss, 999).dead, true);
+  const revived = settleBoss(boss, 1_000);
+  assert.equal(revived.dead, false);
+  assert.equal(revived.hp, BOSS.maxHp);
+});
+
+test('Boss 只能在本区域攻击', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const outcome = hitBoss(base, makeBoss(0), 0, lcg(6));
+  assert.equal(outcome.code, 'NOT_HERE');
+});
+
+test('数值表快照', () => {
+  assert.equal(expNeed(1), 110);
+  assert.equal(titleOf(1), '魂士');
+  assert.equal(titleOf(91), '封号斗罗');
+  assert.equal(titleOf(100), '神级');
+});
+
+test('src/server 中不允许出现定时器与 console', () => {
+  const root = join(import.meta.dirname, '..', 'src', 'server');
+  const files = readdirSync(root).filter((name) => name.endsWith('.ts'));
+  const banned = [/setInterval\s*\(/, /setTimeout\s*\(/, /\balarm\s*\(/, /\bscheduled\s*\(/, /console\./];
+  for (const file of files) {
+    const source = readFileSync(join(root, file), 'utf8');
+    for (const pattern of banned) {
+      assert.equal(pattern.test(source), false, `${file} 命中禁用模式 ${String(pattern)}`);
+    }
+  }
+});

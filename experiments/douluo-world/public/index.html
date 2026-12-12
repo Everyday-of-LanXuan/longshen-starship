@@ -1,0 +1,91 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>龙神星舰 · 斗罗世界</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <section id="login" aria-label="登录">
+    <div class="card">
+      <h1>龙神星舰</h1>
+      <p class="sub">DOULUO WORLD · 斗罗世界</p>
+      <label for="name">魂师名讳</label>
+      <input id="name" maxlength="10" autocomplete="off" placeholder="输入你的名字" />
+      <label>武魂</label>
+      <div class="souls" id="souls">
+        <button type="button" data-soul="gold" class="on">金纹蓝银草</button>
+        <button type="button" data-soul="silver">银纹蓝银草</button>
+        <button type="button" data-soul="twin">双生</button>
+      </div>
+      <button type="button" id="enter">进 入 斗 罗 世 界</button>
+      <p class="tip" id="tip"></p>
+      <p class="foot">非商业同人作品 · 原著《斗罗大陆IV 终极斗罗》© 唐家三少</p>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+    <header>
+      <span class="brand">龙神星舰</span>
+      <span class="badge">斗罗世界 · 01 服</span>
+      <span class="who">
+        <span class="nm" id="hname">—</span>
+        <span class="lv" id="hlv">魂士 1 级</span>
+        <span class="expwrap"><span id="hexp">0 / 0</span><i id="hbar"></i></span>
+      </span>
+      <span class="stat">魂币 <b id="crystals">0</b></span>
+      <span class="stat">魂环 <b id="rings">0</b></span>
+      <span class="spacer"></span>
+    </header>
+
+    <main>
+      <section id="stage">
+        <img id="zoneimg" alt="区域地形" />
+        <div class="vignette"></div>
+        <div id="markers"></div>
+        <div id="zonelabel">武魂平原<small>斗罗城 · 主城</small></div>
+      </section>
+
+      <aside>
+        <section class="sect">
+          <h3>区域</h3>
+          <p class="desc" id="rdesc">—</p>
+          <div id="bossbar" hidden>
+            <div class="lab"><span>深渊圣君</span><span id="bosshp">100%</span></div>
+            <div class="bar"><i id="bossfill"></i></div>
+          </div>
+        </section>
+        <section class="sect">
+          <h3>行动</h3>
+          <div class="acts" id="acts"></div>
+        </section>
+        <section class="sect"><h3>同区魂师</h3></section>
+        <div id="onlineList"></div>
+        <section class="sect"><h3>世界频道</h3></section>
+        <div id="chatlog"></div>
+        <div class="chatbox">
+          <input id="chatinput" maxlength="120" placeholder="说点什么…" />
+          <button type="button" id="send">发送</button>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <span>万象传送阵 · 50 魂币 / 次 · 冷却 30 秒</span>
+      <span>斗罗世界 · 十区地形</span>
+    </footer>
+  </div>
+
+  <div id="hub">
+    <div class="frame">
+      <button type="button" class="close" id="hubclose" aria-label="关闭">关闭 ✕</button>
+      <img id="hubimg" alt="万象传送阵" />
+      <div id="hots"></div>
+    </div>
+  </div>
+
+  <div id="toast" aria-live="polite"></div>
+  <script type="module" src="/js/client/main.js"></script>
+</body>
+</html>

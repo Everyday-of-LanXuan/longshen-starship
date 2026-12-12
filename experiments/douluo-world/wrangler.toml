@@ -1,0 +1,20 @@
+name = "longshen-starship"
+main = "src/server/worker.ts"
+compatibility_date = "2025-10-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[durable_objects.bindings]]
+name = "SHIPS"
+class_name = "Ship"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ship"]
+
+[observability]
+enabled = true
