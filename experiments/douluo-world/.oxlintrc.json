@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "no-console": "error",
+    "no-explicit-any": "error",
+    "no-non-null-assertion": "error"
+  },
+  "overrides": [
+    {
+      "files": ["test/**"],
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ]
+}

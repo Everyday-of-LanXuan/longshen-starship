@@ -1,0 +1,13 @@
+﻿node_modules/
+.pnpm-store/
+public/js/
+.dev.vars
+.wrangler/
+.venv/
+coverage/
+*.log
+.DS_Store
+.dev*.log
+.install*.log
+.shot*.cjs
+shot-*.png

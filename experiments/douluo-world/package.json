@@ -1,0 +1,31 @@
+﻿{
+    "name":  "longshen-starship",
+    "version":  "2.2.0",
+    "private":  true,
+    "description":  "銆婄粓鏋佹枟缃椼€嬪悓浜鸿仈鏈哄吇鎴愮綉椤?Demo锛堥潪瀹樻柟锛壜?鏂楃綏涓栫晫鍗佸尯鍦板浘涓庝竾璞′紶閫侀樀",
+    "type":  "module",
+    "engines":  {
+                    "node":  "\u003e=26"
+                },
+    "scripts":  {
+                    "dev":  "wrangler dev",
+                    "deploy":  "wrangler deploy",
+                    "typecheck":  "tsc -p tsconfig.json \u0026\u0026 tsc -p tsconfig.client.json \u0026\u0026 tsc -p tsconfig.test.json",
+                    "lint":  "oxlint src test",
+                    "test":  "node --test test/game.test.ts",
+                    "build:client":  "node scripts/build-client.mjs",
+                    "check":  "pnpm typecheck \u0026\u0026 pnpm lint \u0026\u0026 pnpm test"
+                },
+    "dependencies":  {
+                         "@logtape/logtape":  "^1.0.0",
+                         "zod":  "^4.0.0"
+                     },
+    "devDependencies":  {
+                            "@cloudflare/workers-types":  "^4.20250000.0",
+                            "@types/node":  "^24.0.0",
+                            "esbuild":  "^0.25.0",
+                            "oxlint":  "^1.0.0",
+                            "typescript":  "^5.9.0",
+                            "wrangler":  "^4.0.0"
+                        }
+}
