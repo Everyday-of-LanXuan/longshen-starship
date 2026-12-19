@@ -1,9 +1,36 @@
 # 开发说明
 
+> 配图：[`docs/architecture.html`](architecture.html)（部署架构、登录/重连、操作处理链路、Boss 与寻路、CI/部署流程图；浏览器直接打开，可导出 PNG / PDF）。
+
 ## 架构
 
 Cloudflare Workers + Durable Objects（SQLite-backed storage）。每艘星舰一个 `Ship` Durable Object，
-WebSocket 连接、玩家状态与聊天记录都在 DO 内。
+WebSocket 连接、玩家状态与聊天记录都在 DO 内。Worker 只做分流（`wrangler.jsonc` 的
+`assets.run_worker_first: ["/ws", "/api/*"]`）：
+
+| 路径 | 处理者 | 说明 |
+|---|---|---|
+| `GET /`、静态资源 | `env.ASSETS` | `public/index.html`、`styles.css`、`/js/client/main.js`、`/map/*`、`/art/*` |
+| `/ws?ship=XXX` | Worker → Ship DO | `sanitizeShipId` 校验（缺失/非法 400，非 Upgrade 426）；前端默认 `ship=01`，可用页面 `?ship=` 指定 |
+| `GET /api/state?ship=&name=&token=` | Worker → Ship DO | 调试查询，经串行队列并校验 token，返回 `{ ok, state }` |
+| `GET /api/healthz` | Worker → Registry DO | `{ ok, rooms, players }` 全局计数 |
+| 其他 `/api/*` | Worker → Ship DO | 需合法 `ship` 参数 |
+
+### 交互与结算流程
+
+1. 前端 `connect()` 连 `/ws`，`open` 后发 `{ type: 'login', name, soul, token?, password? }`；入站消息先过 `src/client/guards.ts` 的 `parseServerMessage()`。
+2. Ship DO 在 Hibernation API 回调（`webSocketMessage` / `webSocketClose` / `webSocketError`）中把消息放进 `enqueue()` 串行队列。
+3. 每个 handler：`loadRecord()` →（已有记录）`settle(record, now, rng)` → 纯函数 `game.ts` → `saveRecord()` → 回发 `state` + `broadcastRoster()` / Boss 广播。
+4. 帧上限 8192 字节（超限丢弃）；未登录连接登录失败按 attachment 计数，每分钟超过 10 次返回 `RATE_LIMITED`。
+5. 坏档（`PlayerRecordSchema` 解析失败）抛 `CorruptRecordError`：拒绝登录/操作，不覆盖旧数据；其他坏档在 `pruneRecords` 时归档到 `corrupt:` 前缀。
+6. 登录时 `pruneRecords(now, name)` 清理超过 30 天未登录的存档，并按 `LIMITS.storedPlayers(200)` 淘汰最久未登录者；登录成功通知 Registry `/join`，最后一条连接断开时 `/leave`。
+7. 断线不再强制停止挂机；同一账号多连接时按剩余连接判断是否离线。
+
+### 状态宿主要点
+
+- 用 `ctx.acceptWebSocket()` / `ctx.getWebSockets()`（休眠 API），不要用 `server.accept()` + 实例 Map；DO 休眠唤醒后实例字段会重置。
+- 身份存 WebSocket attachment：`{ name, lastChatAt }`（`ConnectionSchema` 校验，`strictObject` 语义由 schema 定义）。
+- 未变化的玩家不写 storage；`lastSeenAt` 只在本人登舰/操作/断开更新。
 
 | 层 | 文件 | 职责 |
 |---|---|---|
@@ -95,7 +122,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 
 - `src/client/walk.ts` 新增 `findWalkPath(walkable, from, to, bounds)`：32×22 网格 BFS（四方向），返回起点格之外的逐格中心点；`[]` = 同格，`null` = 不可达。终点先夹到 `moveBounds`（welcome 下发，来自 `MOVE_BOUNDS`）；只允许中心落在边界内的格（避免服务端 clamp 改变落格）。
 - `main.ts` 的 `walkTo()`：点击 → BFS → 每 `WALK_STEP_MS=260ms` 发一次 `{type:'move'}`（逐格；服务端逐格校验、落库、广播）；同格轻点直接 move；中途点击重算路径；传送/换区/断线调用 `stopWalk()`；`.marker` 过渡 0.26s 配合走路动画。
-- 服务端 `move()` 仍校验目标必须可行走（e2e 直接 move 仍兼容）。
+- 服务端 `move()`：目标必须在界内、可行走，且与当前位置格距 ≤ `MOVE_MAX_STEPS(1.0001)`（防跨图瞬移）；NaN/越界/阻挡原地不动。e2e 已改为逐格 move。
 
 ## 扩展一个区域
 
@@ -188,17 +215,17 @@ node test/e2e.mjs http://127.0.0.1:8787
 
 - WebSocket 连不上：`wrangler dev` 日志里看 `/ws` 转发是否到 DO；确认 `wrangler.jsonc` 的 `SHIP` / `REGISTRY` 绑定与 migration，且 `?ship=` 编号合法（汉字/字母/数字/下划线/短横线，≤12 字符）。
 - 前端无反应：先跑 `pnpm build:client`，`public/js/` 不进仓库。
-- 存档异常：DO storage 的 key 是 `player:<name>`，坏档会被 `PlayerRecordSchema` 拦下并按新档处理。
+- 存档异常：DO storage 的 key 是 `player:<name>`；坏档会被 `PlayerRecordSchema` 拦下并拒绝登录/操作（不覆盖旧数据），其他坏档在清理时归档到 `corrupt:player:<name>`。
 
 ## 工程完善（P3）
 
 - **命名**：原 `sky` 区「天空之城」改名 **「永恒之城」**（与史莱克城内的「天空之城」地标区分开）。改动点：`REGIONS.sky.name` / `spots[0]`、`BOSSES.sky.title`、`sky.png` 烘焙标题（`tools/map/patch-sky-title.ts` 原位重绘为「永恒之城」）、Boss 图鉴 META、`sky.webp`。史莱克城里的「天空之城」地标保持不变。
 - **测试覆盖**：
-  - `test/game.test.ts`：数值、回放、Boss（伤害榜/狂暴/最后一击）、等级门槛、武魂/七怪被动、魂技、行走网格、资源存在性、命名等（28 项）。
+  - `test/game.test.ts`：数值、回放（含 24h 封顶与未修炼推锚点）、Boss（伤害榜/狂暴/最后一击）、等级门槛、武魂/七怪被动、魂技、行走网格与单步移动限制、资源存在性、命名等（31 项）。
   - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing`、`isWalkableCell`、`findWalkPath` 寻路/绕障/不可达）4 项。
-  - `test/auth.test.ts`：密码哈希（随机盐/可验证/不存明文/坏格式安全）2 项；`pnpm test` 跑三份（共 34 项）。
-  - `test/e2e.mjs`：双客户端冒烟——令牌/武魂被动/十区 Boss → roster 广播 → 世界频道 → 移动 → 攻 Boss 双端 boss 广播 → 传送 → 错误令牌 → 带令牌重连恢复坐标。
+  - `test/auth.test.ts`：密码哈希（随机盐/可验证/不存明文/坏格式安全）2 项；`pnpm test` 跑三份（共 37 项）。
+  - `test/e2e.mjs`：双客户端冒烟——账号密码注册/错密码/错令牌 → 武魂被动/十区 Boss → roster 广播 → 世界频道 → 逐格移动 → 攻 Boss 双端 boss 广播 → 魂技 → 传送 → 密码登录 → 带令牌重连恢复坐标。
 - **资源**：`tools/map/gen-webp.ts` 把地图源图 PNG 转无损 WebP（总计约 394KB → 134KB，约 34%），`game-data.ts` 的 `img` / `hubImage` 指向 `.webp`；PNG 作为源图保留给生成器。传送阵大图 `#hubimg` 改为 `loading="lazy"` + 首次打开传送阵时才设 `src`。
 - **安全头**：`public/_headers`（Workers Static Assets）设置 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`COOP`；`/art/*` 单独放宽内联样式脚本（图鉴页自包含），并给 `/map/*`、`/art/*` 加 `Cache-Control`。`public/robots.txt` 一并补上。
-- **文档**：README 重写（特色表 / 截图 / 快速开始 / 命令 / 玩法 / 目录 / 部署说明）；`plans/README.md` 说明计划归档与历史路径；`CLAUDE.md` 修正过时事实（`registry` → 仅 `ship / log`、单测描述）。
+- **文档**：README 重写（特色表 / 截图 / 快速开始 / 命令 / 玩法 / 目录 / 部署说明）；`plans/README.md` 说明计划归档与历史路径；`CLAUDE.md` 修正过时事实（`registry` → 仅 `ship / log`、单测描述）；`docs/architecture.html` 架构与流程图。
 - **部署**：`wrangler deploy --dry-run` 验证通过；本机未登录 Cloudflare 账号，改用 `wrangler deploy --temporary` 的临时预览账号成功上传（48 assets / Worker 启动 38 ms，URL 见 `plans/feat/world-map-teleport/07-…md`）。正式 `wrangler deploy` 仍需账号与 Secrets，步骤见 README「部署」。本机网络无法直连 `*.workers.dev`（DNS 污染、连接超时），临时 URL 未能从本机回归；上传与部署 API 均返回成功。

@@ -64,11 +64,11 @@ pnpm dev               # wrangler dev，默认 http://127.0.0.1:8787
 |---|---|
 | `pnpm dev` | 本地启动（wrangler dev） |
 | `pnpm build:client` | 打包前端 → `public/js/client/main.js` |
-| `pnpm typecheck` | Worker / 前端 / 测试三套 tsconfig 全量检查 |
+| `pnpm typecheck` | Worker / 前端 / 测试 / 工具四套 tsconfig 全量检查 |
 | `pnpm lint` | oxlint（any / 非空断言 / console / 前端跨界 import） |
 | `pnpm test` | 单测：数值对账、结算回放、Boss 伤害榜/狂暴/最后一击、七怪被动、魂技、等级门槛、寻路/碰撞、密码哈希、资源存在性 |
 | `pnpm check` | typecheck + lint + test 一次跑完 |
-| `node test/e2e.mjs http://127.0.0.1:8787` | 端到端冒烟（需先 `pnpm dev`）：本命魂师与魂技下发 / 双客户端 roster+聊天+移动+委托 / 传送 / 普攻+魂技+伤害榜 / 错误令牌 / 重连 |
+| `node test/e2e.mjs http://127.0.0.1:8787` | 端到端冒烟（需先 `pnpm dev`）：账号密码登录/错密码/错令牌 / 本命魂师与魂技下发 / 双客户端 roster+聊天+移动+委托 / 传送 / 普攻+魂技+伤害榜 / 带令牌重连 |
 | `pnpm deploy` | 部署到 Cloudflare（需先 `wrangler login` 或 API Token） |
 
 ## 玩法速览
@@ -97,13 +97,14 @@ src/
   client/      main.ts（渲染交互）、walk.ts（朝向/碰撞/寻路纯逻辑）、heroes.ts（本命魂师展示辅助）、guards.ts（入站校验）
   server/      game-data.ts（唯一数值）、game.ts（纯逻辑）、view.ts、ship.ts（DO）、worker.ts、log.ts、map-walkable.ts（生成）
 test/          game.test.ts、walk.test.ts（单测）、e2e.mjs（跨进程冒烟）
-tools/         lib/（纯 Node 像素栅格/绘制库）、map/（史莱克城 / 可行走网格 / 天空标题补丁 / WebP）、art/（像素生成 / 品牌图）
-docs/          development.md、characters.md（七怪设定与魂技考据）、screenshots/
+tools/         lib/（纯 Node TS 像素栅格/绘制库与固定种子 RNG）、map/（史莱克城 / 可行走网格 / 天空标题补丁 / WebP）、art/（像素生成 / 品牌图）
+docs/          development.md、characters.md（七怪设定与魂技考据）、architecture.html（架构与流程图）、screenshots/
 plans/         各次改动的计划归档（见 plans/README.md）
 ```
 
 ## 文档
 
+- 架构与流程图：[docs/architecture.html](docs/architecture.html)（浏览器打开，可导出 PNG / PDF）
 - 开发说明：[docs/development.md](docs/development.md)（架构、协议、数据流、扩展步骤、排查）
 - 史莱克七怪设定与魂技考据：[docs/characters.md](docs/characters.md)（含资料来源；图鉴页 `/art/shrek-seven.html`）
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
@@ -117,7 +118,8 @@ plans/         各次改动的计划归档（见 plans/README.md）
 - 需要在仓库 Secrets 配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；首次使用先
   `pnpm exec wrangler login` 或设置 `CLOUDFLARE_API_TOKEN` 后 `pnpm deploy`。
 - `wrangler.jsonc`：`SHIP` 绑定 `Ship` DO（SQLite）、`REGISTRY` 绑定 `Registry` DO（全局计数，供 `/api/healthz`），
-  `ASSETS` 绑定 `./public`，`routes` 绑定自定义域名 `longshen-starship.dudu7615.top`；
+  `ASSETS` 绑定 `./public`，`assets.run_worker_first: ["/ws", "/api/*"]`，
+  `build.command` 在部署前执行 `pnpm build:client`，`routes` 绑定自定义域名 `longshen-starship.dudu7615.top`；
   `public/_headers` 配置了 CSP 等安全响应头与静态缓存（本地 `wrangler dev` 下同样生效）。
 - 已用 `wrangler deploy --temporary` 的临时预览账号走通上传/部署（`--dry-run` 亦通过）；正式账号部署
   仍需先配置账号与 Secrets。临时预览 URL 属临时账号，可能过期，请以 `wrangler deploy` 的输出为准。
@@ -126,4 +128,5 @@ plans/         各次改动的计划归档（见 plans/README.md）
 
 - 非商业同人作品；原著《斗罗大陆 IV 终极斗罗》版权归唐家三少及权利方。
 - 运行时数值只在 `src/server/game-data.ts`，不要在前端或 handler 写死。
+- 素材/地图生成脚本全部是 Node + TypeScript（`tools/**/*.ts`），不引入 Python 依赖。
 - `plans/` 中 2026-12-19 之前的计划为历史归档，其中的 `experiments/douluo-world` 路径已迁至仓库根目录。
