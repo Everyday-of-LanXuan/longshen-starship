@@ -21,9 +21,16 @@ import {
 import { BOSSES, LIMITS, MOVE_BOUNDS, REGIONS, TELEPORT } from './game-data.ts';
 import { bossState, rosterEntry, selfState, skillViews, soulPassiveView } from './view.ts';
 
-export type ShipEnv = {
-  SHIPS: DurableObjectNamespace;
-};
+/** 星舰编号清洗：只保留汉字 / 字母 / 数字 / 下划线 / 短横线，≤12 字符，大写。 */
+export function sanitizeShipId(raw: string): string {
+  return String(raw)
+    .trim()
+    .replace(/[^\w一-龥-]/g, '')
+    .slice(0, 12)
+    .toUpperCase();
+}
+
+export type ShipEnv = Record<string, never>;
 
 type Session = { name: string; socket: WebSocket };
 
@@ -42,8 +49,8 @@ export class Ship implements DurableObject {
   }
 
   async fetch(request: Request): Promise<Response> {
-    if (request.headers.get('Upgrade') !== 'websocket') {
-      return new Response('expected websocket', { status: 426 });
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+      return new Response('Not found', { status: 404 });
     }
     const pair = new WebSocketPair();
     const client = pair[0];

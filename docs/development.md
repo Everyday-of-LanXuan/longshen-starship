@@ -13,7 +13,8 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 | 视图 | `src/server/view.ts` | `SelfState` / `RosterEntry` / `BossState` |
 | 日志 | `src/server/log.ts` | LogTape 配置与 `appLogger()` |
 | 状态宿主 | `src/server/ship.ts` | storage、串行队列、广播、handler |
-| 入口 | `src/server/worker.ts` | 路由与日志初始化 |
+| 入口 | `src/server/worker.ts` | 路由与日志初始化（`/ws`、`/api/*`、Assets） |
+| 全局计数 | `src/server/registry.ts` | `Registry` DO：供 `/api/healthz` 统计在线房间与人 |
 | 前端 | `src/client/main.ts` + `guards.ts` | 渲染、交互、入站守卫 |
 
 ## 协议
@@ -185,7 +186,7 @@ node test/e2e.mjs http://127.0.0.1:8787
 
 ## 排查
 
-- WebSocket 连不上：`wrangler dev` 日志里看 `/ws` 转发是否到 DO；确认 `wrangler.toml` 的 `SHIPS` 绑定与 migration。
+- WebSocket 连不上：`wrangler dev` 日志里看 `/ws` 转发是否到 DO；确认 `wrangler.jsonc` 的 `SHIP` / `REGISTRY` 绑定与 migration，且 `?ship=` 编号合法（汉字/字母/数字/下划线/短横线，≤12 字符）。
 - 前端无反应：先跑 `pnpm build:client`，`public/js/` 不进仓库。
 - 存档异常：DO storage 的 key 是 `player:<name>`，坏档会被 `PlayerRecordSchema` 拦下并按新档处理。
 

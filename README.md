@@ -115,8 +115,9 @@ plans/         各次改动的计划归档（见 plans/README.md）
   `deploy.yml`（push 到 `main` 自动 `wrangler deploy`）。
 - 需要在仓库 Secrets 配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；首次使用先
   `pnpm exec wrangler login` 或设置 `CLOUDFLARE_API_TOKEN` 后 `pnpm deploy`。
-- `wrangler.toml`：`SHIPS` 绑定 `Ship` DO（SQLite）、`ASSETS` 绑定 `./public`；`public/_headers` 配置了
-  CSP 等安全响应头与静态缓存（本地 `wrangler dev` 下同样生效）。
+- `wrangler.jsonc`：`SHIP` 绑定 `Ship` DO（SQLite）、`REGISTRY` 绑定 `Registry` DO（全局计数，供 `/api/healthz`），
+  `ASSETS` 绑定 `./public`，`routes` 绑定自定义域名 `longshen-starship.dudu7615.top`；
+  `public/_headers` 配置了 CSP 等安全响应头与静态缓存（本地 `wrangler dev` 下同样生效）。
 - 已用 `wrangler deploy --temporary` 的临时预览账号走通上传/部署（`--dry-run` 亦通过）；正式账号部署
   仍需先配置账号与 Secrets。临时预览 URL 属临时账号，可能过期，请以 `wrangler deploy` 的输出为准。
 

@@ -34,7 +34,7 @@
 | 视图 | `src/server/view.ts` | `SelfState` / `RosterEntry` 组装 | 纯逻辑 / 契约类型 |
 | 日志 | `src/server/log.ts` | LogTape 配置与 `appLogger()` | LogTape |
 | 状态宿主 | `src/server/ship.ts` | storage、串行队列、广播、handler | 以上全部 |
-| 入口 | `src/server/worker.ts` | 路由 + 日志初始化 | ship / log |
+| 入口 | `src/server/worker.ts` | 路由 + 日志初始化 | ship / registry / log |
 | 前端 | `src/client/*.ts` | 渲染、交互、入站校验（`guards.ts`） | `src/contract.ts` |
 
 规则：
