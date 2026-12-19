@@ -30,21 +30,12 @@
 | 体验 | 首次登录自动弹玩法说明（顶栏 `?` 可重看）、`prefers-reduced-motion`、键盘焦点环、aria 标注、favicon / OG 分享图 |
 | 资源 | 运行时地图为无损 WebP（约省 2/3 体积）；传送阵大图懒加载 |
 
-## 截图
+## 预览页
 
-| 星斗大森林 · 魂技与 Boss 伤害榜 | 十区 Boss 图鉴 | 玩法说明 |
-|---|---|---|
-| ![游戏画面](docs/screenshots/game-forest.png) | ![Boss 图鉴](docs/screenshots/bosses.png) | ![玩法说明](docs/screenshots/help.png) |
-
-**登录 · 魂师终端**（科幻风界面 · 账号密码登录 + 七怪本命魂师 + 两套魂技）：
-
-![登录选本命魂师](docs/screenshots/login.png)
-
-**史莱克七怪像素图鉴**（`/art/shrek-seven.html`）——七位成员的走路循环、头像与原著魂技：
-
-![史莱克七怪图鉴](docs/screenshots/shrek-seven.png)
-
-预览页：`/art/bosses.html`（十区 Boss 图鉴）、`/art/boss.html`（深渊圣君）、`/art/xuanyu.html`（蓝轩宇走路循环）。
+- 登录界面：`/`（科幻风魂师终端 · 账号密码登录 + 七怪本命魂师 + 两套魂技）
+- 十区 Boss 图鉴：`/art/bosses.html`；深渊圣君：`/art/boss.html`
+- 蓝轩宇走路循环：`/art/xuanyu.html`
+- 史莱克七怪像素图鉴：`/art/shrek-seven.html`（七位成员的走路循环、头像与原著魂技）
 
 ## 快速开始
 
@@ -98,7 +89,7 @@ src/
   server/      game-data.ts（唯一数值）、game.ts（纯逻辑）、view.ts、ship.ts（DO）、worker.ts、log.ts、map-walkable.ts（生成）
 test/          game.test.ts、walk.test.ts（单测）、e2e.mjs（跨进程冒烟）
 tools/         lib/（纯 Node TS 像素栅格/绘制库与固定种子 RNG）、map/（史莱克城 / 可行走网格 / 天空标题补丁 / WebP）、art/（像素生成 / 品牌图）
-docs/          development.md、characters.md（七怪设定与魂技考据）、architecture.html（架构与流程图）、screenshots/
+docs/          development.md、characters.md（七怪设定与魂技考据）、architecture.html（架构与流程图）
 plans/         各次改动的计划归档（见 plans/README.md）
 ```
 
