@@ -1,5 +1,5 @@
 /**
- * 可行走网格（由 tools/map/gen-walkable.mjs 从地图生成，勿手改）。
+ * 可行走网格（由 tools/map/gen-walkable.ts 从地图生成，勿手改）。
  * 每区 32×22，按行拼接：'1' 可走，'0' 阻挡；索引 = y * 32 + x。
  */
 import { WALK_COLS, WALK_ROWS, type RegionKey } from '../contract.ts';

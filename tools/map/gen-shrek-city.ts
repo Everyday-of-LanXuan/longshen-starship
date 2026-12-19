@@ -8,14 +8,14 @@
  *   东北：唐门（大殿、演武场、木人桩）
  *   东南：斗兽场（环形看台、沙地、双门）
  *   中南：商铺街（沿主干道两侧）
- * 用法：node tools/map/gen-shrek-city.mjs
+ * 用法：node tools/map/gen-shrek-city.ts
  * 输出：public/map/regions/shrek.png
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Image, ImageDraw, drawText, pickFont } from '../lib/raster.mjs';
-import { PyRandom } from '../lib/py-random.mjs';
-import { C, SPR } from './shrek-city-data.mjs';
+import { Image, ImageDraw, drawText, pickFont, type Color, type Draw } from '../lib/raster.ts';
+import { Rng } from '../lib/rng.ts';
+import { C, SPR } from './shrek-city-data.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -26,10 +26,10 @@ const PW = 68, PH = 44;
 const W = PW * TS, H = PH * TS;
 const SCALE = 3;
 
-const rand = new PyRandom(20261218);
+const rand = new Rng(20261218);
 
 /** 画一个像素精灵（ASCI 映射到调色板），带 1px 描边与可选投影。 */
-function drawSprite(spr, x, y, pal, shadow, tint, d, img) {
+function drawSprite(spr: string[], x: number, y: number, pal: Record<string, Color>, shadow: boolean, tint: Record<string, Color> | null, d: Draw, img: Image): void {
   // 注意：tint 覆盖调色板颜色（即使调色板里没有该键，如 "F"/"I"，与配色表无关）
   const pts = new Map();
   for (let ry = 0; ry < spr.length; ry += 1) {
@@ -70,7 +70,7 @@ function drawSprite(spr, x, y, pal, shadow, tint, d, img) {
   }
 }
 
-function makePal() {
+function makePal(): Record<string, Color> {
   return {
     R: C.roof, W: C.paper, D: C.wood_lo, S: C.stone, G: C.gold,
     T: C.wood_lo, L: C.wood, P: [244, 170, 206], F: C.roof_hi,
@@ -80,6 +80,10 @@ function makePal() {
 const PAL = makePal();
 
 class Scene {
+  img: Image;
+  d: Draw;
+  blocked: boolean[][];
+
   constructor() {
     this.img = new Image(W, H, 'RGB', C.grass);
     this.d = ImageDraw(this.img);
@@ -87,23 +91,23 @@ class Scene {
   }
 
   // --- 基础绘制
-  rect(tx, ty, w, h, col) {
+  rect(tx: number, ty: number, w: number, h: number, col: Color): void {
     this.d.rectangle([tx * TS, ty * TS, (tx + w) * TS - 1, (ty + h) * TS - 1], { fill: col });
   }
 
-  box(x, y, w, h, col) {
+  box(x: number, y: number, w: number, h: number, col: Color): void {
     this.d.rectangle([x, y, x + w - 1, y + h - 1], { fill: col });
   }
 
-  ellipse(cx, cy, rx, ry, { fill = null, outline = null, width = 1 } = {}) {
+  ellipse(cx: number, cy: number, rx: number, ry: number, { fill = null, outline = null, width = 1 }: { fill?: Color | null; outline?: Color | null; width?: number } = {}): void {
     this.d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], { fill, outline, width });
   }
 
-  px(x, y, col) {
+  px(x: number, y: number, col: Color): void {
     if (x >= 0 && x < W && y >= 0 && y < H) this.img.putPixel(x, y, col);
   }
 
-  block(tx, ty, w = 1, h = 1) {
+  block(tx: number, ty: number, w = 1, h = 1): void {
     for (let y = ty; y < ty + h; y += 1) {
       for (let x = tx; x < tx + w; x += 1) {
         if (x >= 0 && x < PW && y >= 0 && y < PH) this.blocked[y][x] = true;
@@ -111,7 +115,7 @@ class Scene {
     }
   }
 
-  ground(base, hi, lo) {
+  ground(base: Color, hi: Color, lo: Color): void {
     this.rect(0, 0, PW, PH, base);
     for (let ty = 0; ty < PH; ty += 1) {
       for (let tx = 0; tx < PW; tx += 1) {
@@ -123,7 +127,7 @@ class Scene {
     }
   }
 
-  speckle(n, colors, w = 2, h = 1) {
+  speckle(n: number, colors: readonly Color[], w = 2, h = 1): void {
     for (let i = 0; i < n; i += 1) {
       const x = rand.randrange(W);
       const y = rand.randrange(H);
@@ -132,7 +136,7 @@ class Scene {
   }
 
   // --- 铺装
-  pave(tx, ty, w, h, base = null, seam = null, edge = null) {
+  pave(tx: number, ty: number, w: number, h: number, base: Color | null = null, seam: Color | null = null, edge: Color | null = null): void {
     base = base || C.plaza;
     seam = seam || C.plaza_lo;
     edge = edge || C.stone_lo;
@@ -144,7 +148,7 @@ class Scene {
     this.block(tx, ty, w, h);
   }
 
-  road(tx, ty, w, h) {
+  road(tx: number, ty: number, w: number, h: number): void {
     this.pave(tx, ty, w, h, C.plaza, C.plaza_lo, C.stone_lo);
     // 中线纹
     if (w >= 4) {
@@ -158,7 +162,7 @@ class Scene {
   }
 
   // --- 水面
-  water(cx, cy, rx, ry, deep, mid, { shore = null, foam = true } = {}) {
+  water(cx: number, cy: number, rx: number, ry: number, deep: Color, mid: Color, { shore = null, foam = true }: { shore?: Color | null; foam?: boolean } = {}): void {
     for (let ty = 0; ty < PH; ty += 1) {
       for (let tx = 0; tx < PW; tx += 1) {
         const dx = (tx + 0.5 - cx / TS) / (rx / TS);
@@ -188,11 +192,13 @@ class Scene {
   }
 
   // --- 精灵
-  sprite(name, tx, ty, { pal = null, dx = 0, dy = 0, shadow = true, tint = null } = {}) {
-    drawSprite(SPR[name], tx * TS + dx, ty * TS + dy, pal || PAL, shadow, tint, this.d, this.img);
+  sprite(name: string, tx: number, ty: number, { pal = null, dx = 0, dy = 0, shadow = true, tint = null }: { pal?: Record<string, Color> | null; dx?: number; dy?: number; shadow?: boolean; tint?: Record<string, Color> | null } = {}): void {
+    const spr = (SPR as Record<string, string[]>)[name];
+    if (!spr) return;
+    drawSprite(spr, tx * TS + dx, ty * TS + dy, pal || PAL, shadow, tint, this.d, this.img);
   }
 
-  tree(tx, ty, { dx = 0, dy = 0, big = true } = {}) {
+  tree(tx: number, ty: number, { dx = 0, dy = 0, big = true }: { dx?: number; dy?: number; big?: boolean } = {}): void {
     // 圆冠树：三层椭圆树冠 + 树干
     const x = tx * TS + dx, y = ty * TS + dy;
     const [w, h] = big ? [22, 24] : [16, 17];
@@ -207,7 +213,7 @@ class Scene {
     this.d.ellipse([x + 1, y - Math.floor(h / 4), x + Math.floor(w / 4), y + 2], { fill: C.tree_hi });
   }
 
-  pine(tx, ty, { dx = 0, dy = 0 } = {}) {
+  pine(tx: number, ty: number, { dx = 0, dy = 0 }: { dx?: number; dy?: number } = {}): void {
     const x = tx * TS + dx, y = ty * TS + dy;
     this.d.ellipse([x - 6, y + 16, x + 6, y + 20], { fill: [0, 0, 0] });
     this.box(x - 2, y + 8, 4, 9, C.trunk);
@@ -217,8 +223,8 @@ class Scene {
     }
   }
 
-  label(text, x, y, size, fill) {
-    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 2]]) {
+  label(text: string, x: number, y: number, size: number, fill: Color): void {
+    for (const [ox, oy] of ([[1, 0], [-1, 0], [0, 1], [0, -1], [2, 2]] as const)) {
       drawText(this.img, x + ox, y + oy, text, size, C.ink, { font: pickFont() });
     }
     drawText(this.img, x, y, text, size, fill, { font: pickFont() });
@@ -227,7 +233,7 @@ class Scene {
 
 // ---------------------------------------------------------------- 各区域绘制
 
-function skyAndSkycity(c) {
+function skyAndSkycity(c: Scene) {
   // 顶部云海 + 天空之城浮岛
   for (let ty = 0; ty < 6; ty += 1) {
     const col = ty < 3 ? C.sky : C.sky_hi;
@@ -258,7 +264,7 @@ function skyAndSkycity(c) {
   c.sprite('pavilion', 53, 0, { dy: 2 });
   c.sprite('tower', 47, 0, { dy: 2 });
   c.sprite('tower', 57, 0, { dy: 2 });
-  for (const [tx, ty] of [[43, 1], [45, 2], [59, 1], [60, 2], [49, 0]]) {
+  for (const [tx, ty] of ([[43, 1], [45, 2], [59, 1], [60, 2], [49, 0]] as const)) {
     c.tree(tx, ty, { dx: rand.randrange(-3, 4), dy: rand.randrange(-2, 2), big: false });
   }
   // 光梯：浮岛 → 城内
@@ -272,7 +278,7 @@ function skyAndSkycity(c) {
 
 // ---------------------------------------------------------------- 大型建筑（程序化像素楼）
 
-function bigHall(c, tx, ty, tw, th, { roof = null, roofHi = null, accent = null } = {}) {
+function bigHall(c: Scene, tx: number, ty: number, tw: number, th: number, { roof = null, roofHi = null, accent = null }: { roof?: Color | null; roofHi?: Color | null; accent?: Color | null } = {}) {
   // 重檐大殿：台基、立柱、纸窗、门洞与双层屋顶
   roof = roof || C.roof;
   roofHi = roofHi || C.roof_hi;
@@ -316,7 +322,7 @@ function bigHall(c, tx, ty, tw, th, { roof = null, roofHi = null, accent = null 
   c.box(dx - 10, wallTop + 6, 20, 7, C.roof_lo);
 }
 
-function bigTower(c, tx, ty, tw, th, { roof = null, roofHi = null, accent = null } = {}) {
+function bigTower(c: Scene, tx: number, ty: number, tw: number, th: number, { roof = null, roofHi = null, accent = null }: { roof?: Color | null; roofHi?: Color | null; accent?: Color | null } = {}) {
   // 高塔：塔刹、多层飞檐与窗带
   roof = roof || C.roof;
   roofHi = roofHi || C.roof_hi;
@@ -350,7 +356,7 @@ function bigTower(c, tx, ty, tw, th, { roof = null, roofHi = null, accent = null
   c.box(x0 - 6, bodyTop - 2, w + 12, 2, roofHi);
 }
 
-function bigGate(c, tx, ty, tw = 5, th = 3, { roof = null } = {}) {
+function bigGate(c: Scene, tx: number, ty: number, tw = 5, th = 3, { roof = null }: { roof?: Color | null } = {}) {
   // 牌坊式门楼
   roof = roof || C.roof;
   const x0 = tx * TS, y0 = ty * TS, w = tw * TS, h = th * TS;
@@ -371,7 +377,7 @@ function bigGate(c, tx, ty, tw = 5, th = 3, { roof = null } = {}) {
   c.box(x0 + Math.floor(w / 2) - 11, y0 + 16, 22, 6, C.roof_lo);
 }
 
-function bigShop(c, tx, ty, awning = null) {
+function bigShop(c: Scene, tx: number, ty: number, awning: Color | null = null) {
   // 沿街商铺：红瓦、条纹雨棚与招牌
   awning = awning || C.awning_r;
   const x0 = tx * TS, y0 = ty * TS;
@@ -392,10 +398,10 @@ function bigShop(c, tx, ty, awning = null) {
   c.box(x0 + Math.floor(w / 2) - 6, y0 + 4, 12, 4, C.roof_lo);
 }
 
-function cityWall(c) {
+function cityWall(c: Scene) {
   // 城墙：2..65 × 6..41，四门开口
   const x0 = 2, y0 = 6, x1 = 65, y1 = 41;
-  const wallTile = (tx, ty) => {
+  const wallTile = (tx: number, ty: number): void => {
     const x = tx * TS, y = ty * TS;
     c.rect(tx, ty, 1, 1, C.stone_lo);
     c.box(x, y, TS, 5, C.stone);
@@ -441,7 +447,7 @@ function cityWall(c) {
   }
 }
 
-function avenuesAndPlaza(c) {
+function avenuesAndPlaza(c: Scene) {
   // 主干道（南北）与横街（东西）
   c.road(32, 7, 4, 34);
   c.road(3, 21, 62, 4);
@@ -469,7 +475,7 @@ function avenuesAndPlaza(c) {
   c.label('中央广场', 30 * TS + 6, 24 * TS + 6, 12, [250, 244, 220]);
 }
 
-function academy(c) {
+function academy(c: Scene) {
   // 西北：史莱克学院（海神阁、教学楼、学院广场、校门）
   // 海神阁：主殿 + 双塔
   bigHall(c, 6, 8, 12, 6);
@@ -491,7 +497,7 @@ function academy(c) {
   c.label('史莱克学院', 4 * TS + 2, 7 * TS - 4, 15, [236, 246, 224]);
 }
 
-function seaGodLake(c) {
+function seaGodLake(c: Scene) {
   // 西南：海神湖（湖心岛、栈桥、石桥）
   const cx = 15.5 * TS, cy = 32.5 * TS;
   const rx = 11.2 * TS, ry = 6.3 * TS;
@@ -523,12 +529,12 @@ function seaGodLake(c) {
   c.box(26 * TS - 4, cy - 12, 3, 24, C.stone_lo);
   for (let i = 0; i < 6; i += 1) c.box(26 * TS - 4 + i * 10, cy - 10, 3, 20, C.stone_lo);
   // 荷花与芦苇
-  for (const [tx, ty] of [[7, 30], [10, 36], [20, 36], [23, 30], [9, 33], [22, 34], [17, 38]]) c.sprite('lotus', tx, ty);
-  for (const [tx, ty] of [[5, 27], [6, 34], [24, 37], [25, 28], [19, 26]]) c.sprite('reeds', tx, ty);
+  for (const [tx, ty] of ([[7, 30], [10, 36], [20, 36], [23, 30], [9, 33], [22, 34], [17, 38]] as const)) c.sprite('lotus', tx, ty);
+  for (const [tx, ty] of ([[5, 27], [6, 34], [24, 37], [25, 28], [19, 26]] as const)) c.sprite('reeds', tx, ty);
   c.label('海神湖', 6 * TS, 37 * TS + 2, 14, [200, 236, 255]);
 }
 
-function spiritTower(c) {
+function spiritTower(c: Scene) {
   // 北侧偏东：传灵塔与环形广场
   const cx = 41.5 * TS, cy = 13.0 * TS;
   c.d.ellipse([cx - 4.0 * TS, cy - 3.4 * TS, cx + 4.0 * TS, cy + 3.4 * TS], { fill: C.stone_lo, outline: C.ink, width: 2 });
@@ -542,13 +548,13 @@ function spiritTower(c) {
   c.label('传灵塔', 37 * TS - 6, 7 * TS + 2, 13, [240, 232, 255]);
 }
 
-function auctionHouse(c) {
+function auctionHouse(c: Scene) {
   // 拍卖行（传灵塔与唐门之间）
   bigHall(c, 45, 10, 5, 5, { roof: C.roof_hi, roofHi: C.roof });
   c.label('拍卖行', 45 * TS + 4, 8 * TS, 11, [250, 236, 196]);
 }
 
-function tangSect(c) {
+function tangSect(c: Scene) {
   // 东北：唐门（大殿、演武场、木人桩、牌坊）
   bigHall(c, 51, 8, 12, 6, { roof: C.roof, roofHi: C.roof_hi });
   c.label('唐门', 52 * TS, 7 * TS - 2, 15, [255, 224, 210]);
@@ -556,12 +562,12 @@ function tangSect(c) {
   c.pave(48, 15, 15, 4, C.plaza, C.plaza_lo, C.stone_lo);
   c.sprite('flag', 49, 15, { tint: { F: C.roof_hi } });
   c.sprite('flag', 61, 15, { tint: { F: C.roof_hi } });
-  for (const [tx, ty] of [[49, 16], [51, 17], [58, 16], [60, 17], [62, 16]]) c.sprite('dummy', tx, ty);
+  for (const [tx, ty] of ([[49, 16], [51, 17], [58, 16], [60, 17], [62, 16]] as const)) c.sprite('dummy', tx, ty);
   // 牌坊
   bigGate(c, 53, 19, 5, 3);
 }
 
-function colosseum(c) {
+function colosseum(c: Scene) {
   // 东南：斗兽场（中心 52,31，外径 9.6×5.9 格）
   const cx = 52 * TS, cy = 31 * TS;
   const rx = Math.trunc(9.6 * TS), ry = Math.trunc(5.9 * TS);
@@ -581,7 +587,7 @@ function colosseum(c) {
   c.d.ellipse([cx - 14, cy - 9, cx + 14, cy + 9], { fill: C.sand_arena_lo, outline: C.roof_lo });
   c.box(cx - 2, cy - 8, 4, 16, C.gold);
   c.d.arc([cx - rx + 8, cy - ry + 8, cx + rx - 8, cy + ry - 8], 180, 360, { fill: C.stone_hi, width: 2 });
-  for (const [gy, yy] of [[25, cy - ry - 6], [37, cy + ry - 8]]) {
+  for (const yy of [cy - ry - 6, cy + ry - 8]) {
     c.box(cx - 30, yy, 60, 12, C.stone_lo);
     c.box(cx - 30, yy, 60, 3, C.stone_hi);
     c.box(cx - 20, yy + 3, 40, 12, C.ink);
@@ -596,9 +602,9 @@ function colosseum(c) {
   c.label('斗兽场', 48 * TS, 37 * TS - 2, 15, [255, 224, 196]);
 }
 
-function shops(c) {
+function shops(c: Scene) {
   // 中轴两侧：商铺街（整齐的铺面与小摊）
-  const cols = ['awning_r', 'awning_b', 'awning_g', 'awning_y'];
+  const cols = ['awning_r', 'awning_b', 'awning_g', 'awning_y'] as const;
   const rows = [26, 29, 32, 35];
   for (let i = 0; i < rows.length; i += 1) {
     const ty = rows[i];
@@ -612,13 +618,13 @@ function shops(c) {
   c.label('商铺街', 36 * TS, 25 * TS + 2, 12, [255, 236, 190]);
 }
 
-function greenery(c) {
+function greenery(c: Scene) {
   // 城外树木（西、东、南边缘）
-  for (const [tx, ty] of [[0, 8], [0, 14], [0, 30], [0, 36], [1, 12], [1, 32], [1, 39],
-    [66, 9], [66, 15], [66, 30], [66, 36], [67, 12], [67, 33], [67, 39]]) {
+  for (const [tx, ty] of ([[0, 8], [0, 14], [0, 30], [0, 36], [1, 12], [1, 32], [1, 39],
+    [66, 9], [66, 15], [66, 30], [66, 36], [67, 12], [67, 33], [67, 39]] as const)) {
     c.tree(tx, ty, { dx: rand.randrange(-4, 5), dy: rand.randrange(-6, 3), big: rand.random() < 0.6 });
   }
-  for (const [tx, ty] of [[3, 42], [8, 42], [14, 42], [22, 42], [26, 42], [40, 42], [46, 42], [54, 42], [61, 42], [64, 42]]) {
+  for (const [tx, ty] of ([[3, 42], [8, 42], [14, 42], [22, 42], [26, 42], [40, 42], [46, 42], [54, 42], [61, 42], [64, 42]] as const)) {
     c.tree(tx, ty, { dx: rand.randrange(-4, 5), dy: rand.randrange(-2, 2), big: rand.random() < 0.5 });
   }
   // 灯柱
@@ -631,7 +637,7 @@ function greenery(c) {
   c.speckle(60, [[210, 200, 120], [236, 170, 180]], 1, 1);
 }
 
-async function build() {
+async function build(): Promise<void> {
   const c = new Scene();
   c.ground(C.grass, C.grass_hi, C.grass_lo);
   c.speckle(420, [C.grass_hi, C.grass_lo, [96, 160, 82]], 2, 1);

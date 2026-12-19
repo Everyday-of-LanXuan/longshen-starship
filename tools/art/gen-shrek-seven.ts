@@ -10,12 +10,12 @@
  *   <key>-walk.gif       四方向循环（128×192，4 倍，140ms/帧）
  *   <key>-portrait.png   正面头部头像
  * 另把优化后的蓝轩宇覆盖回 public/art/xuanyu-walk*.png / xuanyu-walk.gif / xuanyu-portrait.png。
- * 用法：node tools/art/gen-shrek-seven.mjs
+ * 用法：node tools/art/gen-shrek-seven.ts
  */
 import { copyFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Image, ImageDraw, saveGif } from '../lib/raster.mjs';
+import { Image, ImageDraw, saveGif, type Color, type Draw, type Point } from '../lib/raster.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -25,18 +25,18 @@ const OUT = join(ART, 'seven');
 const W = 32, H = 48, SCALE = 4, FRAMES = 4;
 const INK = [22, 18, 30, 255];
 const SHADOW = [0, 0, 0, 52];
-const BOB = [0, 1, 0, 1];
-const SWAY = [0, 1, 0, -1];
-const ARM_L = [-1, 0, 1, 0];
-const ARM_R = [1, 0, -1, 0];
+const BOB = [0, 1, 0, 1] as const;
+const SWAY = [0, 1, 0, -1] as const;
+const ARM_L = [-1, 0, 1, 0] as const;
+const ARM_R = [1, 0, -1, 0] as const;
 
-function hx(s) {
+function hx(s: string): Color {
   const t = s.replace(/^#/, '');
   return [parseInt(t.slice(0, 2), 16), parseInt(t.slice(2, 4), 16), parseInt(t.slice(4, 6), 16), 255];
 }
 
 // ---------------------------------------------------------------- 调色板
-const BASE = {
+const BASE: Look = {
   skin: hx('#fad8ba'), skin_sh: hx('#e2b090'), blush: hx('#f4a696'), mouth: hx('#b05c56'),
   hair: hx('#1e2130'), hair_hi: hx('#3e5269'), hair_acc: hx('#3e6a76'), hair_tip: null,
   eye_l: hx('#4aaef0'), eye_dk_l: hx('#1c588a'), eye_r: hx('#4aaef0'), eye_dk_r: hx('#1c588a'),
@@ -58,11 +58,35 @@ const BASE = {
   extras: new Set(),
 };
 
-function look(kw) {
-  return { ...BASE, ...kw, extras: new Set(kw.extras ?? []) };
+type Look = {
+  name?: string; alias?: string; epithet?: string; role?: string;
+  skin: Color; skin_sh: Color; blush: Color; mouth: Color;
+  hair: Color; hair_hi: Color; hair_acc: Color; hair_tip: Color | null;
+  eye_l: Color; eye_dk_l: Color; eye_r: Color; eye_dk_r: Color; eye_hi: Color;
+  top: Color; top_sh: Color; top_mid: Color;
+  shoulder: Color; shoulder_hi: Color;
+  trim: Color; trim_dk: Color; inner: Color;
+  belt: Color; belt_dk: Color; buckle: Color;
+  legs: Color; legs_sh: Color;
+  boot_band: Color; boot: Color; boot_hi: Color; boot_dk: Color; sole: Color;
+  ribbon: Color; ribbon_hi: Color; ribbon_dk: Color;
+  cuff: Color; cuff_dk: Color;
+  skirt: Color; skirt_sh: Color; skirt_hem: Color;
+  ribbon_pink: Color; ribbon_pink_hi: Color; ribbon_pink_dk: Color;
+  accent: Color; accent_dk: Color;
+  hair_style: string; eyes: string; body: string;
+  wear_skirt: boolean;
+  extras: Set<string>;
+  hair_hi2?: Color;
+};
+
+type LookInput = Omit<Partial<Look>, 'extras'> & { extras?: string[] };
+function look(kw: LookInput): Look {
+  const { extras, ...rest } = kw;
+  return { ...BASE, ...rest, extras: new Set(extras ?? []) } as Look;
 }
 
-const LOOKS = {
+const LOOKS: Record<string, Look> = {
   xuanyu: look({
     name: '蓝轩宇', alias: '唐轩宇', epithet: '龙神', role: '队长',
     hair_style: 'xuanyu', extras: ['ribbons', 'dragon_emblem'],
@@ -179,29 +203,35 @@ const ORDER = ['xuanyu', 'baixiu', 'lanmeng', 'qianlei', 'liufeng', 'yuanen', 't
 const FIVE_BEADS = [
   [96, 220, 206, 255], [244, 112, 112, 255], [248, 216, 110, 255],
   [240, 190, 96, 255], [104, 156, 240, 255],
-];
+] as const;
 
-function newCanvas() {
+function newCanvas(): [Image, Draw] {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   return [img, ImageDraw(img)];
 }
 
-function r(d, x0, y0, x1, y1, col) {
+function r(d: Draw, x0: number, y0: number, x1: number, y1: number, col: Color): void {
   d.rectangle([x0, y0, x1, y1], { fill: col });
 }
 
-function thickRibbon(d, pts, col, hi, width = 3) {
+function thickRibbon(d: Draw, pts: readonly Point[], col: Color, hi: Color, width = 3): void {
   for (let i = 0; i < pts.length - 1; i += 1) {
-    const [x0, y0] = pts[i];
-    const [x1, y1] = pts[i + 1];
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    if (!p0 || !p1) continue;
+    const x0 = p0[0] ?? 0, y0 = p0[1] ?? 0;
+    const x1 = p1[0] ?? 0, y1 = p1[1] ?? 0;
     d.line([[x0, y0], [x1, y1]], { fill: col, width });
     d.line([[x0 - 1, y0 - 1], [x1 - 1, y1 - 1]], { fill: hi, width: 1 });
   }
-  const [x, y] = pts[pts.length - 1];
-  d.rectangle([x - 1, y - 1, x + 1, y + 1], { fill: col });
+  const last = pts[pts.length - 1];
+  if (last) {
+    const x = last[0] ?? 0, y = last[1] ?? 0;
+    d.rectangle([x - 1, y - 1, x + 1, y + 1], { fill: col });
+  }
 }
 
-function drawBow(d, cx, cy, col, hi, dk) {
+function drawBow(d: Draw, cx: number, cy: number, col: Color, hi: Color, dk: Color): void {
   // 小蝴蝶结（宽约 11px）
   d.polygon([[cx - 1, cy], [cx - 5, cy - 2], [cx - 6, cy + 2], [cx - 2, cy + 2]], { fill: col });
   d.polygon([[cx + 1, cy], [cx + 5, cy - 2], [cx + 6, cy + 2], [cx + 2, cy + 2]], { fill: col });
@@ -210,7 +240,7 @@ function drawBow(d, cx, cy, col, hi, dk) {
   r(d, cx - 1, cy - 1, cx + 1, cy + 1, dk);
 }
 
-function drawSnowflake(d, cx, cy, col, hi) {
+function drawSnowflake(d: Draw, cx: number, cy: number, col: Color, hi: Color): void {
   r(d, cx - 1, cy - 2, cx + 1, cy + 2, col);
   r(d, cx - 2, cy - 1, cx + 2, cy + 1, col);
   r(d, cx, cy, cx, cy, hi);
@@ -218,14 +248,14 @@ function drawSnowflake(d, cx, cy, col, hi) {
   r(d, cx + 2, cy + 2, cx + 2, cy + 2, col);
 }
 
-function drawCoin(d, cx, cy, L) {
+function drawCoin(d: Draw, cx: number, cy: number, L: Look): void {
   d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], { fill: L.trim, outline: L.trim_dk });
   r(d, cx - 1, cy - 1, cx + 1, cy + 1, L.trim_dk);
   r(d, cx, cy, cx, cy, L.buckle);
   r(d, cx - 2, cy - 2, cx - 2, cy - 2, L.buckle);
 }
 
-function drawSpear(d, phase = 0) {
+function drawSpear(d: Draw, phase: number = 0): void {
   // 刘锋的白龙王枪（右手侧竖持，四方向都可见）
   const ink = [30, 40, 58, 255];
   const shaft = [236, 242, 250, 255];
@@ -250,7 +280,7 @@ function drawSpear(d, phase = 0) {
   }
 }
 
-function drawBowWeapon(d, phase = 0) {
+function drawBowWeapon(d: Draw, phase: number = 0): void {
   // 原恩辉辉的精灵王弓（背在身后，左侧竖弧）
   const green = [74, 170, 120, 255];
   const hi = [150, 240, 190, 255];
@@ -272,13 +302,14 @@ function drawBowWeapon(d, phase = 0) {
 
 // ---------------------------------------------------------------- 腿 / 裙
 
-function drawLegs(d, L, phase) {
+function drawLegs(d: Draw, L: Look, phase: number): void {
   const liftL = phase === 0;
   const liftR = phase === 2;
   const chubby = L.body === 'chubby';
-  const spans = chubby ? [[9, 15], [17, 23]] : [[10, 15], [17, 22]];
-  for (const [side, lift] of [['L', liftL], ['R', liftR]]) {
-    const [x0, x1] = side === 'L' ? spans[0] : spans[1];
+  const spans: readonly (readonly [number, number])[] = chubby ? [[9, 15], [17, 23]] : [[10, 15], [17, 22]];
+  for (const [side, lift] of [['L', liftL], ['R', liftR]] as const) {
+    const span = side === 'L' ? spans[0] : spans[1];
+    const x0 = span?.[0] ?? 0, x1 = span?.[1] ?? 0;
     const dy = lift ? -1 : 0;
     r(d, x0, 33, x1, 40, L.legs);
     r(d, x0, 33, x1, 33, L.legs_sh);
@@ -296,7 +327,7 @@ function drawLegs(d, L, phase) {
   }
 }
 
-function drawSkirt(d, L, ty, sw) {
+function drawSkirt(d: Draw, L: Look, ty: number, sw: number): void {
   const top = ty + 10;
   const [sk, sh, hem] = [L.skirt, L.skirt_sh, L.skirt_hem];
   d.polygon([[10, top], [22, top], [25 + sw, top + 8], [7 + sw, top + 8]], { fill: sk });
@@ -313,7 +344,7 @@ function drawSkirt(d, L, ty, sw) {
 
 // ---------------------------------------------------------------- 头（正面 / 背面公用）
 
-function eyesFront(d, L, hy, chubby = false) {
+function eyesFront(d: Draw, L: Look, hy: number, chubby: boolean = false): void {
   const exs = chubby ? [9, 19] : [10, 18];
   if (L.eyes === 'narrow') {
     for (let i = 0; i < exs.length; i += 1) {
@@ -332,7 +363,7 @@ function eyesFront(d, L, hy, chubby = false) {
     return;
   }
   for (let i = 0; i < exs.length; i += 1) {
-    const ex = exs[i];
+    const ex = exs[i] ?? 0;
     const col = i === 0 ? L.eye_l : L.eye_r;
     const dk = i === 0 ? L.eye_dk_l : L.eye_dk_r;
     r(d, ex, hy + 10, ex + 4, hy + 14, INK);
@@ -356,14 +387,14 @@ function eyesFront(d, L, hy, chubby = false) {
   }
 }
 
-function browsFront(d, L, hy) {
+function browsFront(d: Draw, L: Look, hy: number): void {
   if (L.eyes === 'narrow') return;
   const brow = L.hair;
   r(d, 10, hy + 9, 13, hy + 9, brow);
   r(d, 19, hy + 9, 22, hy + 9, brow);
 }
 
-function hairFrontXuanyu(d, L, hy) {
+function hairFrontXuanyu(d: Draw, L: Look, hy: number): void {
   d.ellipse([5, hy, 27, hy + 16], { fill: L.hair });
   d.ellipse([8, hy + 6, 24, hy + 17], { fill: L.skin });
   r(d, 10, hy + 15, 22, hy + 16, L.skin_sh);
@@ -372,7 +403,7 @@ function hairFrontXuanyu(d, L, hy) {
   r(d, 6, hy + 16, 8, hy + 19, L.hair);
   r(d, 24, hy + 16, 26, hy + 19, L.hair);
   r(d, 7, hy, 25, hy + 5, L.hair);
-  for (const [x0, x1, y1] of [[8, 10, hy + 9], [11, 13, hy + 8], [15, 16, hy + 7], [18, 20, hy + 8], [22, 24, hy + 9]]) {
+  for (const [x0, x1, y1] of ([[8, 10, hy + 9], [11, 13, hy + 8], [15, 16, hy + 7], [18, 20, hy + 8], [22, 24, hy + 9]] as const)) {
     d.polygon([[x0, hy + 4], [x1, hy + 4], [Math.floor((x0 + x1) / 2), y1]], { fill: L.hair });
   }
   d.polygon([[15, hy + 1], [17, hy], [18, hy + 3], [16, hy + 3]], { fill: L.hair });
@@ -389,7 +420,7 @@ function hairFrontXuanyu(d, L, hy) {
   r(d, 15, hy + 2, 15, hy + 3, L.hair_acc);
 }
 
-function hairFrontLong(d, L, hy) {
+function hairFrontLong(d: Draw, L: Look, hy: number): void {
   const [h, hi, acc] = [L.hair, L.hair_hi, L.hair_acc];
   const tip = L.hair_tip ?? L.hair_acc;
   // 后发（长）
@@ -426,7 +457,7 @@ function hairFrontLong(d, L, hy) {
   r(d, 25, hy + 20, 26, hy + 22, tip);
 }
 
-function hairFrontUpdo(d, L, hy) {
+function hairFrontUpdo(d: Draw, L: Look, hy: number): void {
   const [h, hi, acc] = [L.hair, L.hair_hi, L.hair_acc];
   // 发髻（头顶）
   d.ellipse([11, 0, 21, 8], { fill: h });
@@ -443,7 +474,7 @@ function hairFrontUpdo(d, L, hy) {
   r(d, 7, hy, 25, hy + 5, h);
   // 五色发丝：青、红、黄、金、蓝
   for (let i = 0; i < FIVE_BEADS.length; i += 1) {
-    const col = FIVE_BEADS[i];
+    const col = (FIVE_BEADS[i] ?? FIVE_BEADS[0]);
     const x = 7 + i * 4;
     r(d, x, hy + 3, x + 1, hy + 6, col);
     r(d, x, hy + 5, x + 1, hy + 8, col);
@@ -456,7 +487,7 @@ function hairFrontUpdo(d, L, hy) {
   r(d, 15, 2, 16, 3, L.buckle);
 }
 
-function hairFrontShort(d, L, hy) {
+function hairFrontShort(d: Draw, L: Look, hy: number): void {
   const [h, hi, acc] = [L.hair, L.hair_hi, L.hair_acc];
   d.ellipse([4, hy, 28, hy + 17], { fill: h });
   if (L.body === 'chubby') {
@@ -473,7 +504,7 @@ function hairFrontShort(d, L, hy) {
   r(d, 25, hy + 6, 27, hy + 13, h);
   // 平刘海 + 小尖
   r(d, 7, hy, 25, hy + 5, h);
-  for (const [x0, x1, y1] of [[8, 11, hy + 8], [13, 15, hy + 7], [17, 19, hy + 8], [21, 24, hy + 8]]) {
+  for (const [x0, x1, y1] of ([[8, 11, hy + 8], [13, 15, hy + 7], [17, 19, hy + 8], [21, 24, hy + 8]] as const)) {
     d.polygon([[x0, hy + 4], [x1, hy + 4], [Math.floor((x0 + x1) / 2), y1]], { fill: h });
   }
   r(d, 10, hy + 2, 15, hy + 3, hi);
@@ -483,7 +514,7 @@ function hairFrontShort(d, L, hy) {
   r(d, 18, hy, 19, hy + 1, h);
 }
 
-function hairFrontSpiky(d, L, hy) {
+function hairFrontSpiky(d: Draw, L: Look, hy: number): void {
   const [h, hi, acc] = [L.hair, L.hair_hi, L.hair_acc];
   d.ellipse([5, hy + 1, 27, hy + 16], { fill: h });
   // 刺猬头：尖刺
@@ -505,7 +536,7 @@ function hairFrontSpiky(d, L, hy) {
   r(d, 12, hy + 2, 13, hy + 4, hi);
 }
 
-function hairFrontElf(d, L, hy) {
+function hairFrontElf(d: Draw, L: Look, hy: number): void {
   hairFrontLong(d, L, hy);
   // 尖耳（精灵，向外伸出的长耳）
   const ear = L.skin;
@@ -521,10 +552,10 @@ function hairFrontElf(d, L, hy) {
   r(d, 30, hy + 7, 30, hy + 8, L.skin_sh);
 }
 
-function hairBack(d, L, phase, hy = 2) {
+function hairBack(d: Draw, L: Look, phase: number, hy: number = 2): void {
   const [h, hi, acc] = [L.hair, L.hair_hi, L.hair_acc];
   const tip = L.hair_tip ?? acc;
-  const sw = SWAY[phase];
+  const sw = (SWAY[phase] ?? 0);
   const style = L.hair_style;
   if (style === 'long' || style === 'elf') {
     // 大片长发披在背后
@@ -559,7 +590,7 @@ function hairBack(d, L, phase, hy = 2) {
     // 五色发丝（发髻下）
     for (let i = 0; i < FIVE_BEADS.length; i += 1) {
       const x = 8 + i * 4;
-      r(d, x, hy + 8, x + 1, hy + 15, FIVE_BEADS[i]);
+      r(d, x, hy + 8, x + 1, hy + 15, (FIVE_BEADS[i] ?? FIVE_BEADS[0]));
     }
     r(d, 9, hy + 3, 14, hy + 4, hi);
     r(d, 18, hy + 3, 23, hy + 4, acc);
@@ -588,16 +619,15 @@ function hairBack(d, L, phase, hy = 2) {
 
 // ---------------------------------------------------------------- 正面
 
-function drawFront(L, phase) {
+function drawFront(L: Look, phase: number): Image {
   const [img, d] = newCanvas();
-  const b = BOB[phase];
-  const sw = SWAY[phase];
-  const liftL = phase === 0;
-  const liftR = phase === 2;
-  const armL = ARM_L[phase];
-  const armR = ARM_R[phase];
+  const b = (BOB[phase] ?? 0);
+  const sw = (SWAY[phase] ?? 0);
+  const armL = (ARM_L[phase] ?? 0);
+  const armR = (ARM_R[phase] ?? 0);
   const h = L.hair_style;
   const ex = L.extras;
+  const slim = L.body === 'slim' || L.wear_skirt;
 
   d.ellipse([6, 43, 26, 47], { fill: SHADOW });
 
@@ -623,7 +653,6 @@ function drawFront(L, phase) {
 
   // ---- 躯干
   const chubby = L.body === 'chubby';
-  const slim = L.body === 'slim' || L.wear_skirt;
   const [lo, hi] = chubby ? [7, 25] : (slim ? [10, 22] : [9, 23]);
   const [top, tsh, tmid] = [L.top, L.top_sh, L.top_mid];
   r(d, lo, ty, hi, ty + 11, top);
@@ -663,7 +692,7 @@ function drawFront(L, phase) {
   // ---- 双臂
   let axL, axR;
   if (chubby) { axL = [2, 7]; axR = [25, 30]; } else if (slim) { axL = [5, 8]; axR = [24, 27]; } else { axL = [4, 8]; axR = [24, 28]; }
-  for (const [side, ady] of [['L', armL], ['R', armR]]) {
+  for (const [side, ady] of [['L', armL], ['R', armR]] as const) {
     const [ax0, ax1] = side === 'L' ? axL : axR;
     const ay = 22 + b + ady;
     r(d, ax0, ay, ax1, ay + 7, top);
@@ -704,7 +733,7 @@ function drawFront(L, phase) {
   if (ex.has('five_beads')) {
     // 发髻上的五色珠
     for (let i = 0; i < FIVE_BEADS.length; i += 1) {
-      r(d, 11 + i * 2, 6, 12 + i * 2, 7, FIVE_BEADS[i]);
+      r(d, 11 + i * 2, 6, 12 + i * 2, 7, (FIVE_BEADS[i] ?? FIVE_BEADS[0]));
     }
   }
 
@@ -723,7 +752,7 @@ function drawFront(L, phase) {
   }
   if (ex.has('five_beads')) {
     for (let i = 0; i < FIVE_BEADS.length; i += 1) {
-      r(d, 9 + i * 3, ty + 11, 10 + i * 3, ty + 12, FIVE_BEADS[i]);
+      r(d, 9 + i * 3, ty + 11, 10 + i * 3, ty + 12, (FIVE_BEADS[i] ?? FIVE_BEADS[0]));
     }
   }
   if (ex.has('dragon_emblem')) {
@@ -743,14 +772,14 @@ function drawFront(L, phase) {
 
 // ---------------------------------------------------------------- 背面
 
-function drawBack(L, phase) {
+function drawBack(L: Look, phase: number): Image {
   const [img, d] = newCanvas();
-  const b = BOB[phase];
-  const sw = SWAY[phase];
-  const armL = ARM_L[phase];
-  const armR = ARM_R[phase];
-  const h = L.hair_style;
+  const b = (BOB[phase] ?? 0);
+  const sw = (SWAY[phase] ?? 0);
+  const armL = (ARM_L[phase] ?? 0);
+  const armR = (ARM_R[phase] ?? 0);
   const ex = L.extras;
+  const slim = L.body === 'slim' || L.wear_skirt;
 
   d.ellipse([6, 43, 26, 47], { fill: SHADOW });
 
@@ -766,7 +795,6 @@ function drawBack(L, phase) {
 
   // ---- 躯干背面
   const chubby = L.body === 'chubby';
-  const slim = L.body === 'slim' || L.wear_skirt;
   const [lo, hi] = chubby ? [7, 25] : (slim ? [10, 22] : [9, 23]);
   const [top, tsh] = [L.top, L.top_sh];
   r(d, lo, ty, hi, ty + 11, top);
@@ -797,14 +825,14 @@ function drawBack(L, phase) {
   r(d, lo - 1, ty + 13, hi + 1, ty + 13, L.belt_dk);
   if (ex.has('five_beads')) {
     for (let i = 0; i < FIVE_BEADS.length; i += 1) {
-      r(d, 9 + i * 3, ty + 11, 10 + i * 3, ty + 12, FIVE_BEADS[i]);
+      r(d, 9 + i * 3, ty + 11, 10 + i * 3, ty + 12, (FIVE_BEADS[i] ?? FIVE_BEADS[0]));
     }
   }
 
   // ---- 双臂背面
   let axL, axR;
   if (chubby) { axL = [2, 7]; axR = [25, 30]; } else if (slim) { axL = [5, 8]; axR = [24, 27]; } else { axL = [4, 8]; axR = [24, 28]; }
-  for (const [side, ady] of [['L', armL], ['R', armR]]) {
+  for (const [side, ady] of [['L', armL], ['R', armR]] as const) {
     const [ax0, ax1] = side === 'L' ? axL : axR;
     const ay = 22 + b + ady;
     r(d, ax0, ay, ax1, ay + 7, top);
@@ -835,17 +863,16 @@ function drawBack(L, phase) {
 
 // ---------------------------------------------------------------- 侧面（朝右）
 
-function drawSide(L, phase) {
+function drawSide(L: Look, phase: number): Image {
   const [img, d] = newCanvas();
-  const b = BOB[phase];
-  const sw = SWAY[phase];
-  const offFront = [4, 1, -3, -1][phase];
-  const offBack = [-3, -1, 4, 1][phase];
-  const armDx = [-2, 0, 2, 0][phase];
+  const b = (BOB[phase] ?? 0);
+  const sw = (SWAY[phase] ?? 0);
+  const offFront = ([4, 1, -3, -1][phase] ?? 0);
+  const offBack = ([-3, -1, 4, 1][phase] ?? 0);
+  const armDx = ([-2, 0, 2, 0][phase] ?? 0);
   const h = L.hair_style;
   const ex = L.extras;
   const chubby = L.body === 'chubby';
-  const slim = L.body === 'slim' || L.wear_skirt;
 
   d.ellipse([5, 43, 27, 47], { fill: SHADOW });
 
@@ -935,7 +962,7 @@ function drawSide(L, phase) {
     r(d, 6, hy + 15, 9, hy + 19, hair);
     r(d, 8, hy + 16, 12, hy + 19, hair);
     r(d, 12, hy + 2, 24, hy + 5, hair);
-    for (const [x0, x1, y1] of [[18, 20, hy + 10], [21, 23, hy + 9], [24, 25, hy + 8]]) {
+    for (const [x0, x1, y1] of ([[18, 20, hy + 10], [21, 23, hy + 9], [24, 25, hy + 8]] as const)) {
       d.polygon([[x0, hy + 5], [x1, hy + 5], [Math.min(x1 + 1, 26), y1]], { fill: hair });
     }
     r(d, 16, hy, 17, hy + 2, hair);
@@ -956,7 +983,7 @@ function drawSide(L, phase) {
     d.ellipse([11, hy + 7, 24, hy + 19], { fill: L.skin });
     r(d, 8, hy + 8, 10, hy + 17, hair);
     r(d, 12, hy + 2, 24, hy + 5, hair);
-    for (const [x0, x1, y1] of [[19, 21, hy + 10], [22, 24, hy + 9], [25, 26, hy + 8]]) {
+    for (const [x0, x1, y1] of ([[19, 21, hy + 10], [22, 24, hy + 9], [25, 26, hy + 8]] as const)) {
       d.polygon([[x0, hy + 5], [x1, hy + 5], [Math.min(x1 + 1, 26), y1]], { fill: hair });
     }
     r(d, 9, hy + 4, 14, hy + 5, L.hair_hi);
@@ -977,12 +1004,12 @@ function drawSide(L, phase) {
     r(d, 6, hy + 8, 10, hy + 15, hair);
     r(d, 6, hy + 14, 9, hy + 18, hair);
     r(d, 12, hy + 2, 24, hy + 5, hair);
-    for (const [x0, x1, y1] of [[19, 21, hy + 10], [22, 24, hy + 9], [25, 26, hy + 8]]) {
+    for (const [x0, x1, y1] of ([[19, 21, hy + 10], [22, 24, hy + 9], [25, 26, hy + 8]] as const)) {
       d.polygon([[x0, hy + 5], [x1, hy + 5], [Math.min(x1 + 1, 26), y1]], { fill: hair });
     }
     for (let i = 0; i < FIVE_BEADS.length; i += 1) {
       const x = 8 + i * 3;
-      r(d, x, hy + 6, x + 1, hy + 11, FIVE_BEADS[i]);
+      r(d, x, hy + 6, x + 1, hy + 11, (FIVE_BEADS[i] ?? FIVE_BEADS[0]));
     }
     r(d, 9, hy + 4, 14, hy + 5, L.hair_hi);
     r(d, 12, 3, 22, 3, L.trim);
@@ -997,7 +1024,7 @@ function drawSide(L, phase) {
     }
     r(d, 6, hy + 8, 10, hy + 15, hair);
     r(d, 12, hy + 2, 24, hy + 5, hair);
-    for (const [x0, x1, y1] of [[19, 21, hy + 9], [22, 24, hy + 9]]) {
+    for (const [x0, x1, y1] of ([[19, 21, hy + 9], [22, 24, hy + 9]] as const)) {
       d.polygon([[x0, hy + 5], [x1, hy + 5], [Math.min(x1 + 1, 26), y1]], { fill: hair });
     }
     r(d, 9, hy + 4, 14, hy + 5, L.hair_hi);
@@ -1052,7 +1079,7 @@ function drawSide(L, phase) {
   if (ex.has('snow_pin')) drawSnowflake(d, 18, 4, [200, 234, 255, 255], [255, 255, 255, 255]);
   if (ex.has('five_beads')) {
     for (let i = 0; i < FIVE_BEADS.length; i += 1) {
-      r(d, 14 + i * 2, 5, 15 + i * 2, 6, FIVE_BEADS[i]);
+      r(d, 14 + i * 2, 5, 15 + i * 2, 6, (FIVE_BEADS[i] ?? FIVE_BEADS[0]));
     }
   }
   if (ex.has('chest_bow')) {
@@ -1064,15 +1091,15 @@ function drawSide(L, phase) {
   return img;
 }
 
-function flip(img) {
+function flip(img: Image): Image {
   return img.flipLeftRight();
 }
 
 // ---------------------------------------------------------------- 输出
 
-async function renderCharacter(key) {
+async function renderCharacter(key: string): Promise<Image> {
   const L = LOOKS[key];
-  const rows = {
+  const rows: Record<string, Image[]> = {
     down: [0, 1, 2, 3].map((p) => drawFront(L, p)),
     right: [0, 1, 2, 3].map((p) => drawSide(L, p)),
     up: [0, 1, 2, 3].map((p) => drawBack(L, p)),

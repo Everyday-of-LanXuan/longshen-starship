@@ -6,11 +6,11 @@
  *   apple-touch-icon.png   180×180
  *   art/og-cover.png       1200×630 分享封面（史莱克城地图 + 像素 Boss + 像素小人 + 标题）
  * 字体优先使用系统中的象形中文字体（Noto Serif/Sans CJK、微软雅黑、宋体等）。
- * 用法：node tools/art/gen-branding.mjs
+ * 用法：node tools/art/gen-branding.ts
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Image, ImageDraw, drawText, pickFont } from '../lib/raster.mjs';
+import { Image, ImageDraw, drawText, pickFont, type Color, type Draw } from '../lib/raster.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -18,9 +18,8 @@ const PUB = join(ROOT, 'public');
 const ART = join(PUB, 'art');
 
 const fontFamily = pickFont();
-const font = (_path, size) => ({ family: fontFamily, size });
 
-function text(d, x, y, str, size, fill) {
+function text(d: Draw, x: number, y: number, str: string, size: number, fill: Color): void {
   drawText(d.image, x, y, str, size, fill, { font: fontFamily });
 }
 
@@ -44,7 +43,7 @@ async function main() {
   const top = Math.max(0, Math.trunc((sh - H) / 2 - 20));
   cover.paste(shrek.crop([left, top, left + W, top + H]), 0, 0);
   // 左侧暗色渐变遮罩（方便压字）
-  let veil = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
+  const veil = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const vd = ImageDraw(veil);
   for (let x = 0; x < W; x += 1) {
     const alpha = Math.trunc(235 * Math.max(0, 1 - x / (W * 0.72)) ** 1.35);

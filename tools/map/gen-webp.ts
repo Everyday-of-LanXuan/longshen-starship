@@ -1,8 +1,8 @@
 /**
  * 把地图源图 PNG 转成运行时用的无损 WebP（体积约省 65%）。
- * 源图（png）保留：gen-walkable.mjs / gen-branding.mjs / patch-sky-title.mjs 仍读 PNG；
+ * 源图（png）保留：gen-walkable.ts / gen-branding.ts / patch-sky-title.ts 仍读 PNG；
  * 运行时的 RegionView.img 与 TeleportView.hubImage 指向 .webp。
- * 用法：node tools/map/gen-webp.mjs
+ * 用法：node tools/map/gen-webp.ts
  */
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join, basename } from 'node:path';

@@ -3,11 +3,11 @@
  *
  * 原图其余像素保留：只擦除标题区域并按下方背景补齐，再用点阵字 ×3 最近邻放大 +
  * 深色描边重画 4 个字的标题，风格与原图（浅紫填充 + 深色描边）一致。可重复执行（幂等）。
- * 用法：node tools/map/patch-sky-title.mjs
+ * 用法：node tools/map/patch-sky-title.ts
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Image, drawText } from '../lib/raster.mjs';
+import { Image, drawText } from '../lib/raster.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -27,7 +27,7 @@ for (let x = X0; x < X1; x += 1) {
   let isCloud = false;
   for (let yy = Y1; yy < Math.min(im.height, Y1 + 14); yy += 1) {
     const p = im.getPixel(x, yy);
-    if (p[0] === CLOUD[0] && p[1] === CLOUD[1] && p[2] === CLOUD[2]) { isCloud = true; break; }
+    if (typeof p !== 'number' && p[0] === CLOUD[0] && p[1] === CLOUD[1] && p[2] === CLOUD[2]) { isCloud = true; break; }
   }
   const col = isCloud ? CLOUD : SKY;
   for (let y = Y0; y < Y1; y += 1) im.putPixel(x, y, col);
@@ -38,11 +38,13 @@ const size = 20;
 const tmp = new Image(size * 6, size * 2, 'L', 0);
 drawText(tmp, 2, 0, '永恒之城', size, 255);
 const bbox = tmp.getbbox();
+if (!bbox) throw new Error('empty text mask');
 const crop = tmp.crop(bbox);
 const mask = new Image(crop.width, crop.height, 'L', 0);
 for (let y = 0; y < crop.height; y += 1) {
   for (let x = 0; x < crop.width; x += 1) {
-    mask.putPixel(x, y, crop.getPixel(x, y) > 110 ? 255 : 0);
+    const v = crop.getPixel(x, y);
+    mask.putPixel(x, y, typeof v === 'number' && v > 110 ? 255 : 0);
   }
 }
 const big0 = mask.resizeNearest(mask.width * 3, mask.height * 3);

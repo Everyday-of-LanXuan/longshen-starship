@@ -5,12 +5,12 @@
  *   public/art/bosses/<region>.png   每张 288×96（4 帧 × 72×96）
  *   public/art/bosses.html           十区 Boss 一览（CSS 精灵动画 + 设定）
  *   （深渊圣君的明细预览仍是 public/art/boss.html；它的精灵表沿用 boss-shenyuan.png）
- * 用法：node tools/art/gen-region-bosses.mjs
+ * 用法：node tools/art/gen-region-bosses.ts
  */
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Image, ImageDraw } from '../lib/raster.mjs';
+import { Image, ImageDraw, type Color, type Draw, type Point } from '../lib/raster.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -18,33 +18,33 @@ const OUT = join(ROOT, 'public', 'art', 'bosses');
 const SRC_ART = join(ROOT, 'public', 'art');
 
 const W = 72, H = 96, FRAMES = 4;
-const BOB = [0, 1, 1, 0];
+const BOB = [0, 1, 1, 0] as const;
 const INK = [16, 10, 24, 255];
 const WHITE = [248, 250, 253, 255];
 const GOLD = [240, 202, 110, 255];
 const GOLD_DK = [164, 122, 52, 255];
 
-function r(d, x0, y0, x1, y1, c) {
+function r(d: Draw, x0: number, y0: number, x1: number, y1: number, c: Color): void {
   d.rectangle([x0, y0, x1, y1], { fill: c });
 }
 
-function e(d, cx, cy, rx, ry, c, outline = null, width = 1) {
+function e(d: Draw, cx: number, cy: number, rx: number, ry: number, c: Color, outline: Color | null = null, width = 1): void {
   d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], { fill: c, outline, width });
 }
 
-function p(d, pts, c, outline = null) {
+function p(d: Draw, pts: readonly Point[], c: Color, outline: Color | null = null): void {
   d.polygon(pts, { fill: c, outline });
 }
 
-function ln(d, pts, c, w = 1) {
+function ln(d: Draw, pts: readonly Point[], c: Color, w = 1): void {
   d.line(pts, { fill: c, width: w });
 }
 
 // ============================================================ 1. 武魂平原 · 守擂斗罗·狂狮
-function drawPlain(phase) {
+function drawPlain(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const GOLD_L = [250, 210, 110, 255];
   const ORANGE = [226, 132, 44, 255];
   const ORANGE_DK = [150, 76, 28, 255];
@@ -118,10 +118,10 @@ function drawPlain(phase) {
 }
 
 // ============================================================ 2. 星斗大森林 · 泰坦巨猿
-function drawForest(phase) {
+function drawForest(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const BROWN = [122, 82, 48, 255];
   const BROWN_DK = [72, 46, 26, 255];
   const BROWN_L = [176, 128, 82, 255];
@@ -178,10 +178,10 @@ function drawForest(phase) {
 }
 
 // ============================================================ 3. 极北冰原 · 冰碧帝皇蝎
-function drawIce(phase) {
+function drawIce(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const ICE = [146, 232, 246, 255];
   const ICE_L = [224, 250, 255, 255];
   const BLUE = [52, 154, 198, 255];
@@ -190,7 +190,7 @@ function drawIce(phase) {
 
   e(d, 36, 91, 28, 4, [0, 0, 0, 50]);
   // 冰晶地面
-  for (const [cx, w, h] of [[8, 8, 14], [18, 6, 10], [54, 6, 12], [64, 9, 16]]) {
+  for (const [cx, w, h] of ([[8, 8, 14], [18, 6, 10], [54, 6, 12], [64, 9, 16]] as const)) {
     p(d, [[cx, 92], [cx - w / 2, 92], [cx, 92 - h], [cx + w / 2, 92]], cx < 36 ? ICE : [170, 240, 252, 255], BLUE_DK);
   }
   // 蝎尾（从身后弯到右上）
@@ -204,13 +204,13 @@ function drawIce(phase) {
   p(d, [[48, 15 + b], [42, 4 + b], [52, 10 + b]], PURPLE, INK);
   r(d, 44, 6 + b, 46, 8 + b, [255, 214, 255, 255]);
   // 步足
-  for (const [sx, sy, tx, ty] of [[28, 56, 10, 80], [28, 64, 6, 86], [28, 72, 12, 90],
-    [44, 56, 62, 80], [44, 64, 66, 86], [44, 72, 60, 90]]) {
+  for (const [sx, sy, tx, ty] of ([[28, 56, 10, 80], [28, 64, 6, 86], [28, 72, 12, 90],
+    [44, 56, 62, 80], [44, 64, 66, 86], [44, 72, 60, 90]] as const)) {
     ln(d, [[sx, sy + b], [tx, ty]], BLUE_DK, 3);
     ln(d, [[sx, sy + b], [tx, ty]], BLUE, 2);
   }
   // 双螯
-  for (const [sign, cx] of [[-1, 12], [1, 60]]) {
+  for (const [sign, cx] of ([[-1, 12], [1, 60]] as const)) {
     ln(d, [[36 + sign * 14, 50 + b], [cx, 50 + b]], BLUE_DK, 5);
     e(d, cx, 48 + b, 9, 7, BLUE, INK);
     e(d, cx - sign * 2, 45 + b, 5, 3, ICE_L);
@@ -242,10 +242,10 @@ function drawIce(phase) {
 }
 
 // ============================================================ 4. 永恒之城 · 风雷翼王
-function drawSky(phase) {
+function drawSky(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const VIOLET = [106, 88, 214, 255];
   const VIOLET_DK = [56, 42, 132, 255];
   const VIOLET_L = [166, 150, 250, 255];
@@ -255,7 +255,7 @@ function drawSky(phase) {
   const BOLT = [255, 232, 120, 255];
 
   e(d, 36, 92, 20, 4, [0, 0, 0, 50]);
-  const flap = [-2, 1, 0, -1][phase];
+  const flap = ([-2, 1, 0, -1][phase] ?? 0);
   // 翅膀
   const left = [[32, 42 + b], [22, 30 + b + flap], [6, 12 + b + flap], [10, 27 + b], [2, 26 + b + flap],
     [12, 38 + b], [6, 48 + b + flap], [18, 46 + b], [16, 56 + b], [26, 52 + b]];
@@ -289,7 +289,8 @@ function drawSky(phase) {
   // 头
   e(d, 36, 30 + b, 11, 10, WHITE, INK);
   // 冠羽
-  for (const [dx, dy] of [[-7, -6], [0, -10], [7, -6]]) {
+  for (const [dx, dy] of [[-7, -6], [0, -10], [7, -6]] as const) {
+    void dy;
     p(d, [[36 + dx, 22 + b], [36 + dx * 1.5 - 2, 10 + b], [36 + dx * 0.6 + 2, 20 + b]], VIOLET_L, VIOLET_DK);
   }
   // 喙
@@ -306,10 +307,10 @@ function drawSky(phase) {
 }
 
 // ============================================================ 5. 荒古战场 · 断剑战将
-function drawBattle(phase) {
+function drawBattle(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const STEEL = [132, 142, 164, 255];
   const STEEL_DK = [72, 80, 102, 255];
   const STEEL_L = [206, 214, 228, 255];
@@ -326,7 +327,7 @@ function drawBattle(phase) {
   ln(d, [[12, 62 + b], [8, 80 + b]], RED, 2);
   ln(d, [[60, 62 + b], [64, 80 + b]], RED, 2);
   // 幽灵下摆
-  const w = [0, 2, 1, 0][phase];
+  const w = ([0, 2, 1, 0][phase] ?? 0);
   p(d, [[26, 72 + b], [46, 72 + b], [44, 86 + w], [38, 80 + w], [36, 94 + w], [32, 84 + w], [26, 90 + w]], TEAL_DK, INK);
   p(d, [[30, 74 + b], [42, 74 + b], [38, 84 + w], [35, 86 + w], [31, 82 + w]], TEAL);
   // 躯干铠甲
@@ -369,10 +370,10 @@ function drawBattle(phase) {
 }
 
 // ============================================================ 6. 幽冥沼泽 · 碧磷蛇皇
-function drawSwamp(phase) {
+function drawSwamp(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const GREEN = [74, 170, 86, 255];
   const GREEN_DK = [30, 94, 50, 255];
   const GREEN_L = [150, 222, 110, 255];
@@ -382,7 +383,7 @@ function drawSwamp(phase) {
   const RED_T = [220, 70, 70, 255];
 
   // 沼泽气泡
-  for (const [cx, cy, rr] of [[8, 80, 3], [64, 74, 4], [60, 88, 2], [10, 90, 2]]) {
+  for (const [cx, cy, rr] of ([[8, 80, 3], [64, 74, 4], [60, 88, 2], [10, 90, 2]] as const)) {
     const cy2 = cy - ((phase * 2) % 6);
     e(d, cx, cy2, rr, rr, [60, 120, 90, 200], [120, 180, 140, 255]);
   }
@@ -395,7 +396,7 @@ function drawSwamp(phase) {
   e(d, 40, 64 + b, 15, 7, GREEN_DK, INK);
   e(d, 40, 62 + b, 12, 4, GREEN_L);
   // 鳞纹
-  for (const [cx, cy] of [[26, 84], [36, 82], [46, 82], [28, 74], [40, 72], [32, 64], [45, 64]]) {
+  for (const [cx, cy] of ([[26, 84], [36, 82], [46, 82], [28, 74], [40, 72], [32, 64], [45, 64]] as const)) {
     r(d, cx, cy + b, cx + 2, cy + 1 + b, (cx + cy) % 3 ? GREEN_L : YELLOW);
   }
   // 立起的颈
@@ -423,7 +424,7 @@ function drawSwamp(phase) {
   r(d, 29, 24 + b, 30, 27 + b, [30, 30, 20, 255]);
   r(d, 42, 24 + b, 43, 27 + b, [30, 30, 20, 255]);
   // 信子（分叉摆动）
-  const tx = [0, 2, 0, -2][phase];
+  const tx = ([0, 2, 0, -2][phase] ?? 0);
   ln(d, [[36, 32 + b], [36, 36 + b], [36 + tx, 39 + b]], RED_T, 2);
   ln(d, [[36 + tx, 39 + b], [35 + tx, 41 + b]], RED_T, 1);
   ln(d, [[36 + tx, 39 + b], [38 + tx, 41 + b]], RED_T, 1);
@@ -437,10 +438,10 @@ function drawSwamp(phase) {
 }
 
 // ============================================================ 7. 落日火山 · 火龙王·赤王
-function drawVolcano(phase) {
+function drawVolcano(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const RED = [206, 66, 44, 255];
   const RED_DK = [112, 30, 24, 255];
   const ORANGE = [242, 138, 44, 255];
@@ -451,13 +452,13 @@ function drawVolcano(phase) {
 
   e(d, 36, 92, 24, 4, [0, 0, 0, 60]);
   // 火焰气场
-  for (const [cx, h] of [[10, 16], [62, 16], [18, 10], [54, 10]]) {
+  for (const [cx, h] of ([[10, 16], [62, 16], [18, 10], [54, 10]] as const)) {
     const hh = h + (phase % 2) * 3;
     p(d, [[cx - 4, 92], [cx + 4, 92], [cx + 1, 92 - Math.floor(hh / 2)], [cx + 3, 92 - hh],
       [cx - 2, 92 - Math.floor((hh * 2) / 3)]], ORANGE);
   }
   // 双翼（膜翼）
-  const flap = [-2, 0, 2, 0][phase];
+  const flap = ([-2, 0, 2, 0][phase] ?? 0);
   const left = [[28, 44 + b], [8, 24 + b + flap], [2, 36 + b], [8, 40 + b], [4, 52 + b], [14, 48 + b], [18, 60 + b], [26, 54 + b]];
   const right = left.map(([x, y]) => [72 - x, y]);
   p(d, left, RED_DK, INK);
@@ -507,10 +508,10 @@ function drawVolcano(phase) {
 }
 
 // ============================================================ 8. 海神海域 · 深海魔鲸王
-function drawSea(phase) {
+function drawSea(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const BLUE = [46, 106, 168, 255];
   const BLUE_DK = [22, 56, 100, 255];
   const BLUE_L = [104, 172, 226, 255];
@@ -542,15 +543,15 @@ function drawSea(phase) {
     p(d, [[tx, 61 + b], [tx + 3, 62 + b], [tx + 1, 67 + b]], WHITE);
   }
   // 藤壶 / 骨刺
-  for (const [cx, cy] of [[48, 40], [56, 48], [38, 38]]) {
+  for (const [cx, cy] of ([[48, 40], [56, 48], [38, 38]] as const)) {
     p(d, [[cx, cy + b], [cx + 3, cy - 5 + b], [cx + 5, cy + 1 + b]], [150, 190, 210, 255], BLUE_DK);
   }
   // 喷泉
-  const sp = [6, 10, 8, 4][phase];
+  const sp = ([6, 10, 8, 4][phase] ?? 0);
   for (const dx of [-8, 0, 8]) {
     ln(d, [[32, 34 + b], [32 + dx, 34 - sp + b], [32 + dx * 1.4, 32 - sp * 2 + b]], CYAN, 2);
   }
-  for (const [dx, dy] of [[-12, -sp * 2], [12, -sp * 2], [-2, -sp * 2 - 6], [6, -sp * 2 - 8]]) {
+  for (const [dx, dy] of ([[-12, -sp * 2], [12, -sp * 2], [-2, -sp * 2 - 6], [6, -sp * 2 - 8]] as const)) {
     r(d, 32 + dx, 32 + dy + b, 33 + dx, 33 + dy + b, CYAN);
   }
   // 气泡
@@ -562,10 +563,10 @@ function drawSea(phase) {
 }
 
 // ============================================================ 9. 史莱克城 · 海神湖海神投影
-function drawShrek(phase) {
+function drawShrek(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
+  const b = (BOB[phase] ?? 0);
   const CYAN = [112, 224, 244, 255];
   const CYAN_DK = [38, 128, 176, 255];
   const CYAN_L = [206, 248, 255, 255];
@@ -598,7 +599,7 @@ function drawShrek(phase) {
   const qx = 60;
   ln(d, [[qx, 14 + b], [qx, 82 + b]], GOLD_DK2, 4);
   ln(d, [[qx, 16 + b], [qx, 80 + b]], GOLD_G, 2);
-  for (const [dx, top] of [[-8, 8], [0, 2], [8, 8]]) {
+  for (const [dx, top] of ([[-8, 8], [0, 2], [8, 8]] as const)) {
     ln(d, [[qx + dx, 22 + b], [qx + dx, top + 2 + b]], GOLD_DK2, 3);
     ln(d, [[qx + dx, 22 + b], [qx + dx, top + 2 + b]], GOLD_G, 1);
   }
@@ -611,7 +612,7 @@ function drawShrek(phase) {
   // 水波长发
   for (const sx of [-1, 1]) {
     for (const dy of [0, 8, 16]) {
-      const w = [0, 2, 0, -2][phase];
+      const w = ([0, 2, 0, -2][phase] ?? 0);
       ln(d, [[36 + sx * 10, 22 + b + dy], [36 + sx * (16 + w), 28 + b + dy], [36 + sx * (14 + w), 36 + b + dy]], CYAN_DK, 3);
       ln(d, [[36 + sx * 10, 22 + b + dy], [36 + sx * (16 + w), 28 + b + dy]], CYAN_L, 1);
     }
@@ -636,7 +637,7 @@ function drawShrek(phase) {
   return img;
 }
 
-const DRAW = {
+const DRAW: Record<string, (phase: number) => Image> = {
   plain: drawPlain,
   shrek: drawShrek,
   forest: drawForest,
@@ -648,7 +649,7 @@ const DRAW = {
   sea: drawSea,
 };
 
-const META = {
+const META: Record<string, readonly [string, string, string]> = {
   plain: ['守擂斗罗·狂狮', '武魂广场 · 擂台守关', '金鬃狮王与铁拳擂台'],
   shrek: ['海神投影', '海神湖 · 学院试炼', '海神湖上的碧波神影，手持三叉戟'],
   forest: ['泰坦巨猿', '星斗大森林 · 万兽之王', '肩覆青苔的森林巨猿'],
@@ -661,7 +662,7 @@ const META = {
   abyss: ['深渊圣君', '深渊裂隙 · 世界 Boss', '紫黑重甲的深渊之主（沿用原图）'],
 };
 
-const ORDER = ['plain', 'shrek', 'forest', 'ice', 'sky', 'battle', 'swamp', 'volcano', 'sea', 'abyss'];
+const ORDER: readonly string[] = ['plain', 'shrek', 'forest', 'ice', 'sky', 'battle', 'swamp', 'volcano', 'sea', 'abyss'];
 
 function buildHtml() {
   const cards = [];

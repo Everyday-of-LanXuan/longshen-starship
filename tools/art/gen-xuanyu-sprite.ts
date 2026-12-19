@@ -7,11 +7,11 @@
  *   xuanyu-walk@4x.png     同一张图 4 倍最近邻放大（512×768）
  *   xuanyu-walk.gif        四方向循环展示（128×192，4 倍，140ms/帧）
  *   xuanyu-portrait.png    像素头像（正面头部裁切 6 倍）
- * 用法：node tools/art/gen-xuanyu-sprite.mjs
+ * 用法：node tools/art/gen-xuanyu-sprite.ts
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Image, ImageDraw, saveGif } from '../lib/raster.mjs';
+import { Image, ImageDraw, saveGif, type Color, type Draw, type Point } from '../lib/raster.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -47,19 +47,19 @@ const NAVY = [40, 48, 74, 255];
 const SHADOW = [0, 0, 0, 52];
 
 // 每帧身体起伏（正面/背面/侧面）与飘带摆动
-const BOB = [0, 1, 0, 1];
-const SWAY = [0, 1, 0, -1];
+const BOB = [0, 1, 0, 1] as const;
+const SWAY = [0, 1, 0, -1] as const;
 
-function newCanvas() {
+function newCanvas(): [Image, Draw] {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   return [img, ImageDraw(img)];
 }
 
-function r(d, x0, y0, x1, y1, col) {
+function r(d: Draw, x0: number, y0: number, x1: number, y1: number, col: Color): void {
   d.rectangle([x0, y0, x1, y1], { fill: col });
 }
 
-function thickRibbon(d, pts, col, hi, width = 3) {
+function thickRibbon(d: Draw, pts: readonly Point[], col: Color, hi: Color, width = 3): void {
   for (let i = 0; i < pts.length - 1; i += 1) {
     const [x0, y0] = pts[i];
     const [x1, y1] = pts[i + 1];
@@ -72,14 +72,14 @@ function thickRibbon(d, pts, col, hi, width = 3) {
 
 // ---------------------------------------------------------------- 正面
 
-function drawFront(phase) {
+function drawFront(phase: number): Image {
   const [img, d] = newCanvas();
-  const b = BOB[phase];
-  const sw = SWAY[phase];
+  const b = (BOB[phase] ?? 0);
+  const sw = (SWAY[phase] ?? 0);
   const liftL = phase === 0;
   const liftR = phase === 2;
-  const armL = [-1, 0, 1, 0][phase];
-  const armR = [1, 0, -1, 0][phase];
+  const armL = ([-1, 0, 1, 0][phase] ?? 0);
+  const armR = ([1, 0, -1, 0][phase] ?? 0);
 
   // 地面投影
   d.ellipse([6, 43, 26, 47], { fill: SHADOW });
@@ -89,7 +89,7 @@ function drawFront(phase) {
   thickRibbon(d, [[10, 31], [8 + sw, 38], [8 + sw, 43]], GREEN_DK, GREEN, 2);
 
   // 双腿（白裤 + 青绿短靴）
-  for (const [side, lift] of [['L', liftL], ['R', liftR]]) {
+  for (const [side, lift] of [['L', liftL], ['R', liftR]] as const) {
     let x0, x1;
     if (side === 'L') { x0 = 10; x1 = 15; } else { x0 = 17; x1 = 22; }
     const dy = lift ? -1 : 0;
@@ -137,7 +137,7 @@ function drawFront(phase) {
   thickRibbon(d, [[8, ty + 13], [6 + sw, ty + 16], [6 + sw, ty + 20]], GREEN_DK, GREEN, 2);
 
   // 双臂（白袖 + 绿袖口 + 手）
-  for (const [side, ady] of [['L', armL], ['R', armR]]) {
+  for (const [side, ady] of [['L', armL], ['R', armR]] as const) {
     let ax0, ax1;
     if (side === 'L') { ax0 = 4; ax1 = 8; } else { ax0 = 24; ax1 = 28; }
     const ay = 22 + b + ady;
@@ -167,7 +167,7 @@ function drawFront(phase) {
   r(d, 24, hy + 16, 26, hy + 19, HAIR);
   // 刘海（尖刘海）
   r(d, 7, hy, 25, hy + 5, HAIR);
-  for (const [x0, x1, y1] of [[8, 10, hy + 9], [11, 13, hy + 8], [15, 16, hy + 7], [18, 20, hy + 8], [22, 24, hy + 9]]) {
+  for (const [x0, x1, y1] of ([[8, 10, hy + 9], [11, 13, hy + 8], [15, 16, hy + 7], [18, 20, hy + 8], [22, 24, hy + 9]] as const)) {
     d.polygon([[x0, hy + 4], [x1, hy + 4], [Math.floor((x0 + x1) / 2), y1]], { fill: HAIR });
   }
   // 顶部呆毛
@@ -200,14 +200,14 @@ function drawFront(phase) {
 
 // ---------------------------------------------------------------- 背面
 
-function drawBack(phase) {
+function drawBack(phase: number): Image {
   const [img, d] = newCanvas();
-  const b = BOB[phase];
-  const sw = SWAY[phase];
+  const b = (BOB[phase] ?? 0);
+  const sw = (SWAY[phase] ?? 0);
   const liftL = phase === 0;
   const liftR = phase === 2;
-  const armL = [-1, 0, 1, 0][phase];
-  const armR = [1, 0, -1, 0][phase];
+  const armL = ([-1, 0, 1, 0][phase] ?? 0);
+  const armR = ([1, 0, -1, 0][phase] ?? 0);
 
   d.ellipse([6, 43, 26, 47], { fill: SHADOW });
 
@@ -216,7 +216,7 @@ function drawBack(phase) {
   thickRibbon(d, [[19, 21], [22 + sw, 28], [24 + sw, 34], [22 + sw, 39]], GREEN_DK, GREEN, 3);
 
   // 腿与靴（背面）
-  for (const [side, lift] of [['L', liftL], ['R', liftR]]) {
+  for (const [side, lift] of [['L', liftL], ['R', liftR]] as const) {
     const [x0, x1] = side === 'L' ? [10, 15] : [17, 22];
     const dy = lift ? -1 : 0;
     r(d, x0, 33, x1, 40, WHITE);
@@ -257,7 +257,7 @@ function drawBack(phase) {
   r(d, 8, ty + 13, 24, ty + 13, GOLD_DK);
 
   // 双臂背面
-  for (const [side, ady] of [['L', armL], ['R', armR]]) {
+  for (const [side, ady] of [['L', armL], ['R', armR]] as const) {
     const [ax0, ax1] = side === 'L' ? [4, 8] : [24, 28];
     const ay = 22 + b + ady;
     r(d, ax0, ay, ax1, ay + 7, WHITE);
@@ -296,14 +296,14 @@ function drawBack(phase) {
 
 // ---------------------------------------------------------------- 侧面（朝右）
 
-function drawSide(phase) {
+function drawSide(phase: number): Image {
   const [img, d] = newCanvas();
-  const b = BOB[phase];
-  const sw = SWAY[phase];
+  const b = (BOB[phase] ?? 0);
+  const sw = (SWAY[phase] ?? 0);
   // 前腿/后腿水平偏移；摆动幅度逐帧
-  const offFront = [4, 1, -3, -1][phase];
-  const offBack = [-3, -1, 4, 1][phase];
-  const armDx = [-2, 0, 2, 0][phase];
+  const offFront = ([4, 1, -3, -1][phase] ?? 0);
+  const offBack = ([-3, -1, 4, 1][phase] ?? 0);
+  const armDx = ([-2, 0, 2, 0][phase] ?? 0);
 
   d.ellipse([5, 43, 27, 47], { fill: SHADOW });
 
@@ -371,7 +371,7 @@ function drawSide(phase) {
   r(d, 8, 16, 12, 19, HAIR);
   // 刘海尖向额前
   r(d, 12, 2, 24, 5, HAIR);
-  for (const [x0, x1, y1] of [[18, 20, 10], [21, 23, 9], [24, 25, 8]]) {
+  for (const [x0, x1, y1] of ([[18, 20, 10], [21, 23, 9], [24, 25, 8]] as const)) {
     d.polygon([[x0, 5], [x1, 5], [Math.min(x1 + 1, 26), y1]], { fill: HAIR });
   }
   // 呆毛
@@ -397,14 +397,14 @@ function drawSide(phase) {
   return img;
 }
 
-function flip(img) {
+function flip(img: Image): Image {
   return img.flipLeftRight();
 }
 
 // ---------------------------------------------------------------- 输出
 
 async function main() {
-  const rows = {
+  const rows: Record<string, Image[]> = {
     down: [0, 1, 2, 3].map(drawFront),
     right: [0, 1, 2, 3].map(drawSide),
     up: [0, 1, 2, 3].map(drawBack),

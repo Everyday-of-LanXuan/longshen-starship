@@ -14,8 +14,8 @@
     "deploy": "wrangler deploy",
     "build:client": "node scripts/build-client.mjs",
     "test": "node --test test/",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc -p tsconfig.client.json --noEmit",
-    "lint": "oxlint src scripts test",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc -p tsconfig.client.json --noEmit && tsc -p tools/tsconfig.json",
+    "lint": "oxlint src scripts test tools",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {

@@ -11,7 +11,7 @@ export const RegionKeySchema = z.enum([
 ]);
 export type RegionKey = z.infer<typeof RegionKeySchema>;
 
-/** 可行走网格尺寸：十区统一 32×22（见 src/server/map-walkable.ts 与 tools/map/gen-walkable.mjs）。 */
+/** 可行走网格尺寸：十区统一 32×22（见 src/server/map-walkable.ts 与 tools/map/gen-walkable.ts）。 */
 export const WALK_COLS = 32;
 export const WALK_ROWS = 22;
 

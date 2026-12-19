@@ -8,11 +8,11 @@
  *   boss-shenyuan.png      精灵表：1 行 × 4 帧待机动画，每帧 72×96（288×96）
  *   boss-shenyuan@2x.png   2 倍最近邻放大（576×192）
  *   boss-shenyuan.gif      待机动画预览（144×192，4 帧循环，180ms/帧）
- * 用法：node tools/art/gen-boss-sprite.mjs
+ * 用法：node tools/art/gen-boss-sprite.ts
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Image, ImageDraw, saveGif } from '../lib/raster.mjs';
+import { Image, ImageDraw, saveGif, type Color, type Draw } from '../lib/raster.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -42,15 +42,15 @@ const AURA = [76, 40, 124, 255];
 const AURA_HI = [128, 70, 184, 255];
 const EYE_GLOW = [255, 132, 120, 255];
 
-const BOB = [0, 1, 1, 0];
-const ORB_DY = [0, -2, -3, -1];
-const GLOW = [0, 1, 2, 1];
+const BOB = [0, 1, 1, 0] as const;
+const ORB_DY = [0, -2, -3, -1] as const;
+const GLOW = [0, 1, 2, 1] as const;
 
-function r(d, x0, y0, x1, y1, col) {
+function r(d: Draw, x0: number, y0: number, x1: number, y1: number, col: Color): void {
   d.rectangle([x0, y0, x1, y1], { fill: col });
 }
 
-function flame(d, cx, baseY, w, h, col, flip = 1) {
+function flame(d: Draw, cx: number, baseY: number, w: number, h: number, col: Color, flip = 1): void {
   // 一簇向上舔的魔焰
   const pts = [
     [cx - Math.floor(w / 2), baseY], [cx + Math.floor(w / 2), baseY],
@@ -61,11 +61,11 @@ function flame(d, cx, baseY, w, h, col, flip = 1) {
   d.polygon(pts, { fill: col });
 }
 
-function drawBoss(phase) {
+function drawBoss(phase: number): Image {
   const img = new Image(W, H, 'RGBA', [0, 0, 0, 0]);
   const d = ImageDraw(img);
-  const b = BOB[phase];
-  const g = GLOW[phase];
+  const b = (BOB[phase] ?? 0);
+  const g = (GLOW[phase] ?? 0);
 
   // ---- 深渊魔焰（脚下与身后）
   flame(d, 18, 94, 22, 26 + (phase % 2) * 3, AURA, -1);
@@ -94,8 +94,9 @@ function drawBoss(phase) {
   d.polygon([[48, 62 + b], [52, 80 + b], [46, 86 + b], [42, 74 + b]], { fill: CAPE_IN });
 
   // ---- 长白发（披散在肩后）
-  for (const [x0, y0, x1, y1] of [[18, 20 + b, 22, 52 + b], [50, 20 + b, 54, 52 + b]]) {
+  for (const [x0, y0, x1, y1] of ([[18, 20 + b, 22, 52 + b], [50, 20 + b, 54, 52 + b]] as const)) {
     d.polygon([[x0, y0], [x0 + 5, y0], [x0 + 4, y1], [x0 - 1, y1 + 4], [x0 - 1, y1 - 10]], { fill: BONE, outline: BONE_DK });
+    void x1;
   }
   r(d, 20, 30 + b, 21, 50 + b, BONE_DK);
   r(d, 51, 30 + b, 52, 50 + b, BONE_DK);
@@ -221,7 +222,7 @@ function drawBoss(phase) {
 
   // ---- 两侧悬浮魔珠
   for (const cx of [7, 65]) {
-    const cy = 40 + b + ORB_DY[phase];
+    const cy = 40 + b + (ORB_DY[phase] ?? 0);
     d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], { fill: CRIM_DK, outline: INK });
     d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], { fill: CRIM });
     d.ellipse([cx - 1, cy - 2, cx + 1, cy], { fill: ORB_CORE });

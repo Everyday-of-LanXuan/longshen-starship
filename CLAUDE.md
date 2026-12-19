@@ -108,7 +108,7 @@
 - **必须 Node 26**（`.nvmrc` 锁 `v26.14.0`）。Node 24 跑不了 `.ts` 单测。
 - 包管理器只用 **pnpm**：`pnpm add` / `pnpm install` / `pnpm run` / `pnpm dlx`。
   **禁止 `npm install` / `yarn` / `bun install`**；仓库只允许 `pnpm-lock.yaml` 一份锁文件。
-- **禁止引入 Python 依赖**：素材/地图生成脚本全部用 Node（`tools/*.mjs`，依赖 `sharp` / `@napi-rs/canvas` / `gifenc`）。
+- **禁止引入 Python 依赖**：素材/地图生成脚本全部用 Node + TypeScript（`tools/**/*.ts`，依赖 `sharp` / `@napi-rs/canvas` / `gifenc`），`tools/tsconfig.json` 已接入 `pnpm typecheck`。
 - 三套 tsconfig 必须分开：Worker（workers-types）/ 前端（DOM）/ 测试（Node）。
 - 前端用 **esbuild** 打包 `src/client/main.ts`（含 zod 契约）→ `public/js/client/main.js`。
   `public/js/` 不入库。
