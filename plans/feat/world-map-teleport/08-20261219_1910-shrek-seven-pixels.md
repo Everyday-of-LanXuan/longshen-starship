@@ -54,4 +54,4 @@ wrangler dev + 无头 Edge：
 
 ## 六、部署
 
-- 提交后重新 `wrangler deploy --temporary` 更新临时预览（如网络可达）：`https://longshen-starship.kaput-sailfish.workers.dev`（本机仍无法直连 *.workers.dev，未在本机回归）。
+- 提交后重新 `wrangler deploy --temporary` 更新临时预览（2026-12-19 19:12）：`https://longshen-starship.regular-napkin-7f9.workers.dev`（Version ID `06c35410-442d-4304-87e7-8acce51887b1`；此前 49cae18 的临时地址已失效）。本机仍无法直连 `*.workers.dev`，未在本机回归线上页面；上传/部署 API 返回成功。
