@@ -97,7 +97,7 @@ src/
   client/      main.ts（渲染交互）、walk.ts（朝向/碰撞/寻路纯逻辑）、heroes.ts（本命魂师展示辅助）、guards.ts（入站校验）
   server/      game-data.ts（唯一数值）、game.ts（纯逻辑）、view.ts、ship.ts（DO）、worker.ts、log.ts、map-walkable.ts（生成）
 test/          game.test.ts、walk.test.ts（单测）、e2e.mjs（跨进程冒烟）
-tools/         map/（史莱克城 / 可行走网格 / 天空标题补丁 / WebP）、art/（像素生成 / 品牌图）
+tools/         lib/（纯 Node 像素栅格/绘制库）、map/（史莱克城 / 可行走网格 / 天空标题补丁 / WebP）、art/（像素生成 / 品牌图）
 docs/          development.md、characters.md（七怪设定与魂技考据）、screenshots/
 plans/         各次改动的计划归档（见 plans/README.md）
 ```

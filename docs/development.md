@@ -100,17 +100,17 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 ## 扩展一个区域
 
 1. `src/server/game-data.ts`：在 `REGIONS` 增加条目（含 `minLevel`）、`TELEPORT.order` 加入 key；
-2. `public/map/regions/<key>.png` 放源图（史莱克城大图由 `tools/map/gen_shrek_city.py` 生成：68×44 格、3 倍输出 3264×2112），再运行 `tools/map/gen_webp.py` 生成运行时 `.webp`；
+2. `public/map/regions/<key>.png` 放源图（史莱克城大图由 `tools/map/gen-shrek-city.mjs` 生成：68×44 格、3 倍输出 3264×2112），再运行 `tools/map/gen-webp.mjs` 生成运行时 `.webp`；
 3. `src/contract.ts`：`RegionKeySchema` 增加枚举值；
 4. `test/game.test.ts`：补一条区域行动或传送的数值断言。
-5. `tools/map/gen_walkable.py`：在 `SPAWNS` 与规则里补上新区域并重跑，生成 `src/server/map-walkable.ts`（同时 `game-data.ts` 的 `SPAWNS` 也要补）。
+5. `tools/map/gen-walkable.mjs`：在 `SPAWNS` 与规则里补上新区域并重跑，生成 `src/server/map-walkable.ts`（同时 `game-data.ts` 的 `SPAWNS` 也要补）。
 
 `RegionView.spots` 是区域地标列表（如史莱克城的史莱克学院、海神阁、海神湖、唐门、传灵塔、斗兽场、商铺街、拍卖行、天空之城），
 前端以标签形式展示；`actions` 里可用的行动决定右侧按钮。
 
 ## 史莱克城（shrek）
 
-- 地图：`public/map/regions/shrek.png`（3264×2112，68×44 格）。生成脚本 `tools/map/gen_shrek_city.py`，只依赖 Python 3.12 + Pillow。
+- 地图：`public/map/regions/shrek.png`（3264×2112，68×44 格）。生成脚本 `tools/map/gen-shrek-city.mjs`，只依赖 Node（tools/lib/raster.mjs）。
 - 布局：西北史莱克学院（海神阁、教学楼、学院广场、校门）；西南海神湖（海神岛、栈桥、石桥）；北侧传灵塔；东北唐门（大殿、演武场、牌坊）；东南斗兽场；中轴商铺街与拍卖行；云端天空之城。
 - 行动：`cultivate`（海神湖修炼）、`mission`（学院委托）、`arena`（斗兽场试炼：60 秒冷却，魂力 +60+10×等级，魂币 +20+2×等级）、`shop`（商铺淬炼：花 30 魂币换 120+12×等级魂力，10 秒冷却）。
 - 相关数值只在 `game-data.ts` 的 `ACTIONS`；纯逻辑在 `game.ts` 的 `doAction`（统一先校验区域、冷却，再校验并扣除 `cost`）。
@@ -127,7 +127,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
   - `xuanyu.html`：交互预览页（CSS `steps(4)` 精灵动画、速度/暂停控制、下载链接）；`pnpm dev` 后访问 `/art/xuanyu.html`。
 - 设定对照：黑发蓝眼（青蓝高光 + 呆毛）、白底绿纹立领外套（绿肩饰 / 金边内襟 / 金扣）、金腰带（双扣 + 垂穗）、左腰绿飘带、白裤、青绿短靴（绿靴口 / 白鞋尖）；背面为绿色发带 + 金饰、背部绿纹与金徽、两条长飘带。
 - 动作：正面/背面原地踏步（左右脚交替抬起、手臂反向摆动、身体 1px 起伏、飘带摆动）；侧面为前后迈步（前腿 +4px / 后腿 −3px 交替，手臂反向摆）。
-- 生成脚本：`tools/art/gen_shrek_seven.py`（2026-12 优化版；旧的 `gen_xuanyu_sprite.py` 保留作初版对照，重跑旧脚本会把资源退回初版）。改完重跑即覆写 `public/art/` 下资源；精灵表列=帧、行=方向。
+- 生成脚本：`tools/art/gen-shrek-seven.mjs`（2026-12 优化版；旧的 `gen-xuanyu-sprite.mjs` 保留作初版对照，重跑旧脚本会把资源退回初版）。改完重跑即覆写 `public/art/` 下资源；精灵表列=帧、行=方向。
 - **2026-12 蓝轩宇优化**：新增金银双色挑染（hair_hi2）、胸前龙纹金徽、双肩龙鳞金点、更亮的发丝/飘带高光；并补齐原著九魂技（见 `docs/characters.md`）。
 - **游戏内接入**（`src/client/main.ts` → `renderMarkers()`）：
   - 地图上的魂师（含自己）用 `.marker > .avatar` 显示，2 倍像素（64×96），`data-dir` 决定精灵表行（down/left/right/up）。
@@ -137,7 +137,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 ## 史莱克七怪像素形象与图鉴（2026-12）
 
 - 依据《斗罗大陆IV 终极斗罗》：蓝轩宇（唐轩宇）、白秀秀（冻千秋）、蓝梦琴、钱磊、刘锋、原恩辉辉、唐雨格。
-- 生成器：`tools/art/gen_shrek_seven.py`（统一 32×48 / 4 方向 × 4 帧模板，按角色配置发色、发型、服饰、饰物与体型）；输出 `public/art/seven/<key>-{walk.png,walk@4x.png,walk.gif,portrait.png}`，并把优化后的蓝轩宇写回 `public/art/xuanyu-*`（游戏内 `/art/xuanyu-walk.png` 立即生效）。
+- 生成器：`tools/art/gen-shrek-seven.mjs`（统一 32×48 / 4 方向 × 4 帧模板，按角色配置发色、发型、服饰、饰物与体型）；输出 `public/art/seven/<key>-{walk.png,walk@4x.png,walk.gif,portrait.png}`，并把优化后的蓝轩宇写回 `public/art/xuanyu-*`（游戏内 `/art/xuanyu-walk.png` 立即生效）。
 - 角色 key 与造型要点：
   - `xuanyu` 蓝轩宇：黑发蓝眼、白底绿纹外套、金腰带、绿飘带、青绿短靴；优化加金银挑染、龙纹金徽、双肩金点。
   - `baixiu` 白秀秀：深蓝长发、粉红蝴蝶结（脑后排发 + 胸前）、黑白裙装、蓝白鞋、珊瑚发饰。
@@ -154,7 +154,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 
 - 数值：`src/server/game-data.ts` 的 `BOSSES`（按 `RegionKey` 取）。字段 `name / title / maxHp / respawnMs / damageBase / damagePerLevel / damageSpread / cooldownMs / rewardExp / rewardCrystals`。深渊圣君沿用原 `BOSS` 数值（100000 HP、30000ms 重生、60+12 伤害、300 经验、200 魂币），其余九位为新增；十区 `actions` 都含 `boss`。
 - 十位 Boss：plain 守擂斗罗·狂狮 → shrek 海神投影 → forest 泰坦巨猿 → ice 冰碧帝皇蝎 → sky 风雷翼王 → battle 断剑战将 → swamp 碧磷蛇皇 → volcano 火龙王·赤王 → sea 深海魔鲸王 → abyss 深渊圣君。
-- 资源：`public/art/bosses/<region>.png`，每张 288×96（4 帧 × 72×96 待机循环）；图鉴 `public/art/bosses.html`。生成脚本 `tools/art/gen_region_bosses.py`；深渊圣君另见 `boss-shenyuan.png` / `boss.html` / `tools/art/gen_boss_sprite.py`。
+- 资源：`public/art/bosses/<region>.png`，每张 288×96（4 帧 × 72×96 待机循环）；图鉴 `public/art/bosses.html`。生成脚本 `tools/art/gen-region-bosses.mjs`；深渊圣君另见 `boss-shenyuan.png` / `boss.html` / `tools/art/gen-boss-sprite.mjs`。
 - 地图落点：`src/client/main.ts` 的 `BOSS_SPOTS`（按各地图祭坛 / 擂台 / 湖心等取归一化坐标）；立绘 2 倍像素显示（144×192）。
 - 协议：`welcome` 的 `boss` 改为 `bosses: BossState[]`（每项带 `region / name / title / hp / maxHp / dead`）；`{ type: 'boss', boss }` 的 `boss` 也带 `region`，客户端按 `self.region` 取 `currentBoss()`。
 - 存储：每区一份 `boss:<region>` 的 `BossRecord`；旧 `boss` 键仅用于深渊圣君的迁移读取。
@@ -164,12 +164,12 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 
 ## 前端体验与无障碍（P2）
 
-- **可行走网格（碰撞）**：`tools/map/gen_walkable.py` 从各地图按颜色 / 几何生成 32×22 网格 → `src/server/map-walkable.ts`（`WALKABLE`、`isWalkable(region,x,y)`）；`WALK_COLS/ROWS` 在 `contract.ts`，网格随 `RegionView.walkable` 下发。
+- **可行走网格（碰撞）**：`tools/map/gen-walkable.mjs` 从各地图按颜色 / 几何生成 32×22 网格 → `src/server/map-walkable.ts`（`WALKABLE`、`isWalkable(region,x,y)`）；`WALK_COLS/ROWS` 在 `contract.ts`，网格随 `RegionView.walkable` 下发。
   - 规则：plain / battle / swamp / abyss 全图可走；forest 水域（青蓝）、ice 冰湖、sea 海水、volcano 岩浆按颜色识别；sky 只留浮空岛（云海与底部岩体阻挡）；shrek 只留城墙内（顶部天空带、四周外侧、海神湖水面阻挡）。
   - `game.ts` 的 `move()` 目标落在阻挡格时原地不动；客户端 `isWalkableSpot()` 点击先过滤并 toast「那里走不过去…」。
   - `SPAWNS`（`game-data.ts`）：传送到各区的落点；落日火山默认中心是岩浆，落点改左侧岩地（0.22, 0.55），生成器同步强制出生点 3×3 可走。
 - **玩法说明弹窗**：`public/index.html` 的 `#help`（角色/行动冷却/传送阵/世界 Boss/武魂被动/断线恢复）；首次登录自动弹出（`localStorage['longshen.help.seen']`），之后点顶栏 `?` 重看；支持 Esc、点遮罩、关闭按钮，关闭后焦点归还触发按钮。
-- **分享与品牌**：`tools/art/gen_branding.py` 生成 `public/favicon.png`、`apple-touch-icon.png`、`art/og-cover.png`；`index.html` 增加 description / theme-color / icon / og / twitter 元信息。
+- **分享与品牌**：`tools/art/gen-branding.mjs` 生成 `public/favicon.png`、`apple-touch-icon.png`、`art/og-cover.png`；`index.html` 增加 description / theme-color / icon / og / twitter 元信息。
 - **Boss 地图立绘**：`BOSS_SPOTS` 调整（forest 移到魂兽祭坛、swamp 移到古墓群、volcano 保留火灵祭坛等）；地图立绘由 144×192 缩为 **96×128**（`boss-idle-map`，面板仍 2× 144×192），并压到小人与标签之下（`.bossmarker z-index:1` / `.marker z-index:2`）。
 - **无障碍与动效**：`zoneimg` 的 alt 随区域更新（`X区域地图`）；本命魂师卡片 `aria-pressed`、组 `role=group/aria-label=本命魂师`、传送热点 `aria-label=区域名（等级）`、聊天输入 `aria-label`、help/hub `role=dialog`；`:focus-visible` 金色焦点环；`prefers-reduced-motion` 下停用走路/Boss 待机/受击动画与位移过渡。
 - 测试新增：可行走网格长度、出生点可走、海面 / 岩浆阻挡、传送落点 = `SPAWNS`（共 21 项）。
@@ -192,13 +192,13 @@ node test/e2e.mjs http://127.0.0.1:8787
 
 ## 工程完善（P3）
 
-- **命名**：原 `sky` 区「天空之城」改名 **「永恒之城」**（与史莱克城内的「天空之城」地标区分开）。改动点：`REGIONS.sky.name` / `spots[0]`、`BOSSES.sky.title`、`sky.png` 烘焙标题（`tools/map/patch_sky_title.py` 原位重绘为「永恒之城」）、Boss 图鉴 META、`sky.webp`。史莱克城里的「天空之城」地标保持不变。
+- **命名**：原 `sky` 区「天空之城」改名 **「永恒之城」**（与史莱克城内的「天空之城」地标区分开）。改动点：`REGIONS.sky.name` / `spots[0]`、`BOSSES.sky.title`、`sky.png` 烘焙标题（`tools/map/patch-sky-title.mjs` 原位重绘为「永恒之城」）、Boss 图鉴 META、`sky.webp`。史莱克城里的「天空之城」地标保持不变。
 - **测试覆盖**：
   - `test/game.test.ts`：数值、回放、Boss（伤害榜/狂暴/最后一击）、等级门槛、武魂/七怪被动、魂技、行走网格、资源存在性、命名等（28 项）。
   - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing`、`isWalkableCell`、`findWalkPath` 寻路/绕障/不可达）4 项。
   - `test/auth.test.ts`：密码哈希（随机盐/可验证/不存明文/坏格式安全）2 项；`pnpm test` 跑三份（共 34 项）。
   - `test/e2e.mjs`：双客户端冒烟——令牌/武魂被动/十区 Boss → roster 广播 → 世界频道 → 移动 → 攻 Boss 双端 boss 广播 → 传送 → 错误令牌 → 带令牌重连恢复坐标。
-- **资源**：`tools/map/gen_webp.py` 把地图源图 PNG 转无损 WebP（总计约 394KB → 134KB，约 34%），`game-data.ts` 的 `img` / `hubImage` 指向 `.webp`；PNG 作为源图保留给生成器。传送阵大图 `#hubimg` 改为 `loading="lazy"` + 首次打开传送阵时才设 `src`。
+- **资源**：`tools/map/gen-webp.mjs` 把地图源图 PNG 转无损 WebP（总计约 394KB → 134KB，约 34%），`game-data.ts` 的 `img` / `hubImage` 指向 `.webp`；PNG 作为源图保留给生成器。传送阵大图 `#hubimg` 改为 `loading="lazy"` + 首次打开传送阵时才设 `src`。
 - **安全头**：`public/_headers`（Workers Static Assets）设置 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`COOP`；`/art/*` 单独放宽内联样式脚本（图鉴页自包含），并给 `/map/*`、`/art/*` 加 `Cache-Control`。`public/robots.txt` 一并补上。
 - **文档**：README 重写（特色表 / 截图 / 快速开始 / 命令 / 玩法 / 目录 / 部署说明）；`plans/README.md` 说明计划归档与历史路径；`CLAUDE.md` 修正过时事实（`registry` → 仅 `ship / log`、单测描述）。
 - **部署**：`wrangler deploy --dry-run` 验证通过；本机未登录 Cloudflare 账号，改用 `wrangler deploy --temporary` 的临时预览账号成功上传（48 assets / Worker 启动 38 ms，URL 见 `plans/feat/world-map-teleport/07-…md`）。正式 `wrangler deploy` 仍需账号与 Secrets，步骤见 README「部署」。本机网络无法直连 `*.workers.dev`（DNS 污染、连接超时），临时 URL 未能从本机回归；上传与部署 API 均返回成功。
