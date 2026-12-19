@@ -42,3 +42,9 @@
   - 刷新：token 自动登录成功（account 预填、password 空）；
   - 清 localStorage 模拟新设备：错误密码 → tip「账号或密码不正确。」+ toast、按钮恢复、密码清空；正确密码（故意选蓝轩宇）→ 恢复白秀秀存档、冰潮被动、头像 baixiu；console errors 0。
 - 回归：`pnpm typecheck` 三套 0、`oxlint` 0、`pnpm test` → **34 pass**（game 28 + walk 4 + auth 2）、build:client 468.8kb。
+
+## 部署
+
+- 提交 `bc3ec94` 后 `wrangler deploy --temporary` 成功（临时预览号；Version ID `884e291b-35a5-4c21-b288-7c89e47a3cdc`）：
+  `https://longshen-starship.lemon-milkshake-61d.workers.dev`
+- 本机无法直连 `*.workers.dev`，线上页面未在本机回归；上传 / 部署 API 返回成功。
