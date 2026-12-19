@@ -16,6 +16,7 @@
 |---|---|
 | 十区地图 | 武魂平原、史莱克城（68×44 大城）、星斗大森林、极北冰原、**永恒之城**、荒古战场、幽冥沼泽、落日火山、海神海域、深渊裂隙 |
 | 像素魂师 | 蓝轩宇四方向走路精灵（移动时自动换向 + 逐帧走路，停下回待机）、顶栏头像；地图上所有在线魂师都是像素小人 |
+| 史莱克七怪图鉴 | 新一代史莱克七怪（蓝轩宇、白秀秀、蓝梦琴、钱磊、刘锋、原恩辉辉、唐雨格）的像素形象 + 原著考据魂技表：`/art/shrek-seven.html`（[设定考据](docs/characters.md)） |
 | 世界 Boss | 十区各一位专属 Boss（守擂斗罗·狂狮 / 海神投影 / 泰坦巨猿 / 冰碧帝皇蝎 / 风雷翼王 / 断剑战将 / 碧磷蛇皇 / 火龙王·赤王 / 深海魔鲸王 / 深渊圣君），独立血量、冷却、奖励与重生；地图立绘 + 右侧血条面板 + 受击抖动 |
 | 行动与成长 | 静心修炼（2 秒一步惰性回放，无任何定时器）、委托、猎杀、探索、歇脚、斗兽场、商铺淬炼；升级 + 每 10 级凝聚魂环 |
 | 武魂被动 | 金纹 · 生生不息（修炼 +10%）/ 银纹 · 聚财（魂币 +20%）/ 双生 · 共鸣（行动与 Boss 魂力 +8%） |
@@ -31,6 +32,10 @@
 | 星斗大森林 · 泰坦巨猿 | 十区 Boss 图鉴 | 玩法说明 |
 |---|---|---|
 | ![游戏画面](docs/screenshots/game-forest.png) | ![Boss 图鉴](docs/screenshots/bosses.png) | ![玩法说明](docs/screenshots/help.png) |
+
+**史莱克七怪像素图鉴**（`/art/shrek-seven.html`）——七位成员的走路循环、头像与原著魂技：
+
+![史莱克七怪图鉴](docs/screenshots/shrek-seven.png)
 
 预览页：`/art/bosses.html`（十区 Boss 图鉴）、`/art/boss.html`（深渊圣君）、`/art/xuanyu.html`（蓝轩宇走路循环）。
 
@@ -77,7 +82,7 @@ pnpm dev               # wrangler dev，默认 http://127.0.0.1:8787
 public/
   index.html  styles.css  favicon.png  og-cover…(_headers / robots.txt)
   map/        区域地图（*.webp 运行时；*.png 源图）与传送阵
-  art/        像素小人 / 十区 Boss / 预览页 / 图鉴 / 分享封面
+  art/        像素小人 / 十区 Boss / 史莱克七怪（seven/）/ 预览页 / 图鉴 / 分享封面
   js/         前端构建产物（gitignore，pnpm build:client 生成）
 src/
   contract.ts  zod 唯一契约（协议 / 视图 / 记录 / 存档）
@@ -85,13 +90,14 @@ src/
   server/      game-data.ts（唯一数值）、game.ts（纯逻辑）、view.ts、ship.ts（DO）、worker.ts、log.ts、map-walkable.ts（生成）
 test/          game.test.ts、walk.test.ts（单测）、e2e.mjs（跨进程冒烟）
 tools/         map/（史莱克城 / 可行走网格 / 天空标题补丁 / WebP）、art/（像素生成 / 品牌图）
-docs/          development.md、screenshots/
+docs/          development.md、characters.md（七怪设定与魂技考据）、screenshots/
 plans/         各次改动的计划归档（见 plans/README.md）
 ```
 
 ## 文档
 
 - 开发说明：[docs/development.md](docs/development.md)（架构、协议、数据流、扩展步骤、排查）
+- 史莱克七怪设定与魂技考据：[docs/characters.md](docs/characters.md)（含资料来源；图鉴页 `/art/shrek-seven.html`）
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 - AI 约定（硬约束）：[CLAUDE.md](CLAUDE.md)
 - 计划归档：[plans/](plans/README.md)

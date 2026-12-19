@@ -166,6 +166,7 @@ footer { border-top: 1px solid var(--line); display: flex; align-items: center; 
 #help p { margin: 3px 0 6px; font-size: 12px; line-height: 1.85; color: #a9bcd8; }
 #help .helpfoot { margin: 10px 0 0; font-size: 11px; color: #7f93b3; }
 #help .helpfoot b { color: var(--gold); }
+#help .helpfoot a, footer a { color: #8fb6d8; }
 .helpbtn { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--gold); font-size: 14px; line-height: 1; }
 .helpbtn:hover { background: rgba(232, 200, 126, 0.12); }
 @media (max-width: 680px) { #help .helpgrid { grid-template-columns: 1fr; } }

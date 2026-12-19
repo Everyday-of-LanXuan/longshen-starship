@@ -84,11 +84,28 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
   - `xuanyu.html`：交互预览页（CSS `steps(4)` 精灵动画、速度/暂停控制、下载链接）；`pnpm dev` 后访问 `/art/xuanyu.html`。
 - 设定对照：黑发蓝眼（青蓝高光 + 呆毛）、白底绿纹立领外套（绿肩饰 / 金边内襟 / 金扣）、金腰带（双扣 + 垂穗）、左腰绿飘带、白裤、青绿短靴（绿靴口 / 白鞋尖）；背面为绿色发带 + 金饰、背部绿纹与金徽、两条长飘带。
 - 动作：正面/背面原地踏步（左右脚交替抬起、手臂反向摆动、身体 1px 起伏、飘带摆动）；侧面为前后迈步（前腿 +4px / 后腿 −3px 交替，手臂反向摆）。
-- 生成脚本：`tools/art/gen_xuanyu_sprite.py`（Python 3.12 + Pillow，纯程序化像素绘制）。改完重跑即覆写 `public/art/` 下资源；精灵表列=帧、行=方向。
+- 生成脚本：`tools/art/gen_shrek_seven.py`（2026-12 优化版；旧的 `gen_xuanyu_sprite.py` 保留作初版对照，重跑旧脚本会把资源退回初版）。改完重跑即覆写 `public/art/` 下资源；精灵表列=帧、行=方向。
+- **2026-12 蓝轩宇优化**：新增金银双色挑染（hair_hi2）、胸前龙纹金徽、双肩龙鳞金点、更亮的发丝/飘带高光；并补齐原著九魂技（见 `docs/characters.md`）。
 - **游戏内接入**（`src/client/main.ts` → `renderMarkers()`）：
   - 地图上的魂师（含自己）用 `.marker > .avatar` 显示，2 倍像素（64×96），`data-dir` 决定精灵表行（down/left/right/up）。
   - 走过位置变化 > 0.003 时：按 x/y 差值判断朝向、加 `.walking` 播放 `xuanyu-walk`（0.48s steps(4) 循环）；停 620ms 后自动回到待机帧。位置仍走服务器权威的 roster 广播（`left/top` 过渡 0.35s）。
   - 顶栏 `.hportrait` 显示像素头像。
+
+## 史莱克七怪像素形象与图鉴（2026-12）
+
+- 依据《斗罗大陆IV 终极斗罗》：蓝轩宇（唐轩宇）、白秀秀（冻千秋）、蓝梦琴、钱磊、刘锋、原恩辉辉、唐雨格。
+- 生成器：`tools/art/gen_shrek_seven.py`（统一 32×48 / 4 方向 × 4 帧模板，按角色配置发色、发型、服饰、饰物与体型）；输出 `public/art/seven/<key>-{walk.png,walk@4x.png,walk.gif,portrait.png}`，并把优化后的蓝轩宇写回 `public/art/xuanyu-*`（游戏内 `/art/xuanyu-walk.png` 立即生效）。
+- 角色 key 与造型要点：
+  - `xuanyu` 蓝轩宇：黑发蓝眼、白底绿纹外套、金腰带、绿飘带、青绿短靴；优化加金银挑染、龙纹金徽、双肩金点。
+  - `baixiu` 白秀秀：深蓝长发、粉红蝴蝶结（脑后排发 + 胸前）、黑白裙装、蓝白鞋、珊瑚发饰。
+  - `lanmeng` 蓝梦琴：白长发冰蓝发梢、冰蓝眼、白/冰蓝裙装、雪花发饰。
+  - `qianlei` 钱磊：圆润体型、棕色短发、金棕学院装、召唤金钱徽记 + 钱袋。
+  - `liufeng` 刘锋：尖刺黑发 + 银白挑染、狭长眼、银白劲装、白龙王枪（右手侧竖持）。
+  - `yuanen` 原恩辉辉：奶白长发粉色发梢、精灵尖耳、紫红/紫罗兰异色瞳、绿白精灵装、精灵王弓（左侧背弓 + 紫色宝石）。
+  - `tangyu` 唐雨格：盘发发髻 + 五色发丝/五色珠、青绿金裙装、五色腰带。
+- 图鉴页：`public/art/shrek-seven.html`（全员 GIF 列队 + 每人四方向走路/头像/武魂魂灵/原著魂技表）；游戏页 footer 与帮助弹窗已加入口。
+- 设定考据：`docs/characters.md`（魂技表、进阶关系、哪些是原著明确命名、未命名不臆造、资料来源）。
+- 测试：`test/game.test.ts` 的「史莱克七怪像素资源齐全」检查 7×4 个文件与 xuanyu 旧路径。
 
 ## 世界 Boss：十区各一位
 
@@ -134,8 +151,8 @@ node test/e2e.mjs http://127.0.0.1:8787
 
 - **命名**：原 `sky` 区「天空之城」改名 **「永恒之城」**（与史莱克城内的「天空之城」地标区分开）。改动点：`REGIONS.sky.name` / `spots[0]`、`BOSSES.sky.title`、`sky.png` 烘焙标题（`tools/map/patch_sky_title.py` 原位重绘为「永恒之城」）、Boss 图鉴 META、`sky.webp`。史莱克城里的「天空之城」地标保持不变。
 - **测试覆盖**：
-  - `test/game.test.ts`：数值、回放、Boss、等级门槛、武魂被动、行走网格、资源存在性、命名等（23 项）。
-  - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing` 朝向判定、`isWalkableCell` 取格/边界/水域阻挡）2 项；`pnpm test` 同时跑两份（共 25 项）。
+  - `test/game.test.ts`：数值、回放、Boss、等级门槛、武魂被动、行走网格、资源存在性（含七怪像素）、命名等（24 项）。
+  - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing` 朝向判定、`isWalkableCell` 取格/边界/水域阻挡）2 项；`pnpm test` 同时跑两份（共 26 项）。
   - `test/e2e.mjs`：双客户端冒烟——令牌/武魂被动/十区 Boss → roster 广播 → 世界频道 → 移动 → 攻 Boss 双端 boss 广播 → 传送 → 错误令牌 → 带令牌重连恢复坐标。
 - **资源**：`tools/map/gen_webp.py` 把地图源图 PNG 转无损 WebP（总计约 394KB → 134KB，约 34%），`game-data.ts` 的 `img` / `hubImage` 指向 `.webp`；PNG 作为源图保留给生成器。传送阵大图 `#hubimg` 改为 `loading="lazy"` + 首次打开传送阵时才设 `src`。
 - **安全头**：`public/_headers`（Workers Static Assets）设置 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`COOP`；`/art/*` 单独放宽内联样式脚本（图鉴页自包含），并给 `/map/*`、`/art/*` 加 `Cache-Control`。`public/robots.txt` 一并补上。

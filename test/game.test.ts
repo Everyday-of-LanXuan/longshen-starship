@@ -275,6 +275,22 @@ test('区域与传送阵图片资源存在（运行时 webp）', () => {
   assert.equal(existsSync(join(root, TELEPORT.hubImage.replace(/^\//, ''))), true, '缺少传送阵图');
 });
 
+test('史莱克七怪像素资源齐全（含蓝轩宇优化版）', () => {
+  const root = join(import.meta.dirname, '..', 'public');
+  const seven = ['xuanyu', 'baixiu', 'lanmeng', 'qianlei', 'liufeng', 'yuanen', 'tangyu'];
+  for (const key of seven) {
+    for (const suffix of ['walk.png', 'walk@4x.png', 'walk.gif', 'portrait.png']) {
+      assert.equal(existsSync(join(root, 'art', 'seven', `${key}-${suffix}`)), true, `缺少 ${key}-${suffix}`);
+    }
+  }
+  // 游戏内继续走旧路径（优化后的蓝轩宇已覆盖）
+  for (const name of ['xuanyu-walk.png', 'xuanyu-walk@4x.png', 'xuanyu-walk.gif', 'xuanyu-portrait.png']) {
+    assert.equal(existsSync(join(root, 'art', name)), true, `缺少 ${name}`);
+  }
+  assert.equal(existsSync(join(root, 'art', 'shrek-seven.html')), true, '缺少七怪图鉴页');
+  assert.equal(existsSync(join(import.meta.dirname, '..', 'docs', 'characters.md')), true, '缺少设定考据');
+});
+
 test('src/server 中不允许出现定时器与 console', () => {
   const root = join(import.meta.dirname, '..', 'src', 'server');
   const files = readdirSync(root).filter((name) => name.endsWith('.ts'));

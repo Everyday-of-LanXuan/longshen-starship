@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>史莱克七怪 · 像素图鉴 | 龙神星舰 · 斗罗世界</title>
+<meta name="description" content="《斗罗大陆IV 终极斗罗》新一代史莱克七怪的像素形象与原著魂技：蓝轩宇、白秀秀、蓝梦琴、钱磊、刘锋、原恩辉辉、唐雨格。" />
+<style>
+  :root {
+    --gold: #e8c87e;
+    --ink: #070b13;
+    --line: rgba(232, 200, 126, .22);
+    --cyan: #7fd8ff;
+    --dim: #8fa6c8;
+    --text: #d5e2f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 26px 18px 56px; color: var(--text);
+    font-family: "STSong", "SimSun", "Microsoft YaHei", serif;
+    background:
+      radial-gradient(1000px 520px at 15% 0%, rgba(70, 160, 130, .16), transparent 70%),
+      radial-gradient(900px 480px at 85% 0%, rgba(90, 70, 190, .16), transparent 70%),
+      var(--ink);
+  }
+  a { color: var(--cyan); }
+  header { max-width: 1120px; margin: 0 auto 14px; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 5px; color: var(--gold); font-weight: 500; }
+  .sub { font-size: 12px; color: #b9a884; letter-spacing: 1px; line-height: 1.8; }
+  .toplinks { margin-top: 8px; font-size: 12px; color: var(--dim); }
+  .toplinks a { margin-right: 12px; }
+  .lineup {
+    max-width: 1120px; margin: 14px auto 22px; padding: 12px 8px 8px;
+    border: 1px solid var(--line); background: linear-gradient(180deg, rgba(20, 34, 44, .7), rgba(8, 14, 24, .7));
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 2px;
+  }
+  .lineup .one { width: 148px; text-align: center; }
+  .lineup img { width: 128px; height: 192px; image-rendering: pixelated; display: block; margin: 0 auto; }
+  .lineup .ln { font-size: 13px; color: #f1e4c2; letter-spacing: 1px; margin-top: 2px; }
+  .lineup .le { font-size: 10.5px; color: var(--dim); letter-spacing: 1px; }
+  .note {
+    max-width: 1120px; margin: 0 auto 18px; padding: 10px 14px; font-size: 11.5px; line-height: 1.9;
+    color: #a9b8cc; border-left: 2px solid var(--gold); background: rgba(232, 200, 126, .05);
+  }
+  .card {
+    max-width: 1120px; margin: 0 auto 16px; border: 1px solid var(--line);
+    background: linear-gradient(120deg, rgba(16, 26, 42, .95), rgba(9, 14, 24, .95));
+    display: grid; grid-template-columns: 168px 1fr; gap: 18px; padding: 14px 18px 14px 10px;
+    position: relative; overflow: hidden;
+  }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent, var(--gold)); opacity: .8; }
+  .visual { text-align: center; }
+  .visual img.walk { width: 128px; height: 192px; image-rendering: pixelated; display: block; margin: 0 auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+  .visual .links { font-size: 10.5px; color: #7f93b3; margin-top: 4px; line-height: 1.9; }
+  .visual .links a { color: #8fb6d8; }
+  .info { min-width: 0; }
+  .name-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; }
+  .name { font-size: 22px; color: var(--accent, var(--gold)); letter-spacing: 3px; }
+  .alias { font-size: 12px; color: #b9a884; }
+  .epithet { font-size: 11px; color: #0b1018; background: var(--accent, var(--gold)); padding: 2px 5px; letter-spacing: 1px; white-space: nowrap; }
+  .role { font-size: 11px; color: var(--dim); margin-left: auto; letter-spacing: 1px; }
+  .tags { margin: 5px 0 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag { font-size: 10.5px; border: 1px solid rgba(127, 216, 255, .28); color: #a8d8ee; padding: 1px 6px; }
+  .kv { font-size: 12px; line-height: 1.85; color: #b9cbe0; margin: 2px 0; }
+  .kv b { color: #e6d7ae; font-weight: 500; letter-spacing: 1px; margin-right: 4px; }
+  .intro { font-size: 12px; color: #9fb2ca; line-height: 1.8; margin: 6px 0 8px; }
+  .skillblock { margin-top: 8px; }
+  .skillblock + .skillblock { margin-top: 10px; }
+  .slabel { font-size: 11.5px; color: var(--gold); letter-spacing: 2px; border-bottom: 1px solid rgba(232, 200, 126, .18); padding-bottom: 3px; margin-bottom: 4px; }
+  table.skills { width: 100%; border-collapse: collapse; font-size: 11.5px; line-height: 1.65; }
+  table.skills th { text-align: left; color: #879ab4; font-weight: 400; font-size: 10.5px; padding: 2px 6px; border-bottom: 1px solid rgba(120, 150, 190, .14); }
+  table.skills td { padding: 2px 6px; color: #c7d6e8; border-bottom: 1px dashed rgba(120, 150, 190, .1); vertical-align: top; }
+  table.skills td:first-child { color: #e2cfa0; white-space: nowrap; }
+  table.skills td.hl { color: var(--cyan); }
+  .sknote { font-size: 10.5px; color: #7f93b3; line-height: 1.8; margin-top: 5px; }
+  .footer { max-width: 1120px; margin: 22px auto 0; font-size: 11.5px; color: #7f93b3; line-height: 1.9; }
+  .footer a { color: #8fb6d8; }
+  @media (max-width: 760px) {
+    .card { grid-template-columns: 1fr; padding: 12px 14px; }
+    .role { margin-left: 0; width: 100%; }
+    .lineup .one { width: 110px; }
+    .lineup img { width: 96px; height: 144px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>史莱克七怪 · 像素图鉴</h1>
+  <div class="sub">《斗罗大陆IV 终极斗罗》新一代史莱克七怪 · 32×48 像素 · 四方向走路循环 · 魂技据原著整理（非官方同人）</div>
+  <div class="toplinks"><a href="/">← 返回斗罗世界</a><a href="bosses.html">十区 Boss 图鉴</a><a href="xuanyu.html">蓝轩宇像素预览</a><a href="characters.md">设定考据（含资料来源）</a></div>
+</header>
+
+<div class="lineup" id="lineup" aria-label="七怪列队走路预览"></div>
+
+<div class="note">
+  魂技以唐家三少《斗罗大陆IV 终极斗罗》原著为准：只收录原著（及原著衍生百科）中可考的魂技名，进阶用 <b>→</b> 表示；同一魂环的多个分支用 <b>/</b> 分隔。
+  原著未明确命名的魂技不臆造（钱磊、刘锋各只列书中出现过的名字）。详细考据与资料来源见 <a href="characters.md">设定考据文档</a>。
+</div>
+
+<main id="cards"></main>
+
+<div class="footer">
+  图像生成：<code>tools/art/gen_shrek_seven.py</code>（精灵表 <code>public/art/seven/&lt;key&gt;-walk.png</code>，4 倍预览与 GIF 同目录）。
+  蓝轩宇原路径 <code>public/art/xuanyu-walk*.png</code> 已替换为优化后的版本。
+  · <a href="/">返回斗罗世界</a> · <a href="bosses.html">十区 Boss 图鉴</a>
+</div>
+
+<script>
+const SKILLS = {
+  xuanyu: [{ label: '魂技（九环 · 九彩 · 神级）', cols: ['魂环', '元素掌控', '金龙王技 → 龙神技'], rows: [
+    ['第一魂环', '水元素掌控', '黄金龙体 → 龙神不灭体'],
+    ['第二魂环', '火元素掌控', '金龙霸体 → 龙神霸绝'],
+    ['第三魂环', '风元素掌控', '黄金龙吼 → 龙神咆哮'],
+    ['第四魂环', '土元素掌控', '金龙狂暴领域 → 龙神普照领域'],
+    ['第五魂环', '光元素掌控', '金龙震爆 → 创界龙息'],
+    ['第六魂环', '空间元素掌控', '金龙镇狱杀 → 无尽龙神灭'],
+    ['第七魂环', '黑暗元素掌控', '金龙王真身 → 龙神真身'],
+    ['第八魂环', '毁灭之力掌控', '黄金龙瀑 → 九彩神龙瀑'],
+    ['第九魂环', '创生之力掌控', '破灭吐息 → 九元素龙息'],
+  ] }],
+  baixiu: [{ label: '魂技（九环）', cols: ['魂环', '魂技'], rows: [
+    ['第一魂技', '冰元素掌控'], ['第二魂技', '冰潮'], ['第三魂技', '冰爆术'], ['第四魂技', '深蓝凝视'],
+    ['第五魂技', '死亡凋零 / 天魔倒转 / 天魔场域'], ['第六魂技', '冰魔雪'], ['第七魂技', '武魂真身（深渊冰魔龙真身）'],
+    ['第八魂技', '深渊吞噬'], ['第九魂技', '天魔舞天机'],
+  ] }],
+  lanmeng: [
+    { label: '玉凰琴 / 翡翠玉凰琴 魂技', cols: ['魂环', '魂技'], rows: [
+      ['第一魂技', '强力干扰'], ['第二魂技', '清平乐'], ['第三魂技', '凤鸣九霄'], ['第四魂技', '玉凰降临'],
+      ['第五魂技', '碧光防御 / 翡翠之愈 / 翡翠凤凰之舞'], ['第六魂技', '翡翠守护'], ['第七魂技', '武魂真身'],
+      ['第八魂技', '治愈术'], ['第九魂技', '翡翠之泪'],
+    ] },
+    { label: '冰天雪女 魂技', cols: ['魂环', '魂技'], rows: [
+      ['第一魂技', '暴风雪'], ['第二魂技', '暴雪龙卷'], ['第三魂技', '雪女降临'], ['第四魂技', '深蓝寒剑'],
+      ['第五魂技', '极冰雪掌'], ['第六魂技', '冰天雪地'], ['第七魂技', '武魂真身'], ['第八魂技', '雪舞耀阳'],
+      ['第九魂技', '绝对零度'],
+    ] },
+  ],
+  qianlei: [{ label: '魂技（原著明确出现的）', cols: ['魂环', '魂技', '备注'], rows: [
+    ['第一魂技', '召唤之门', '打开召唤之门接引魂兽'],
+    ['第二魂技', '复刻', '复刻召唤兽能力'],
+    ['第三魂技', '本命召唤', '与黄金比蒙「金胖子」融合'],
+    ['第七魂技', '比蒙军团召唤', '九扇光门，最多九十九头比蒙巨兽'],
+    ['第九魂技', '紫晶附体', '部分资料作「紫晶召唤」'],
+  ] }],
+  liufeng: [{ label: '魂技（原著明确出现的）', cols: ['魂环', '魂技', '备注'], rows: [
+    ['第五魂技', '次元裂隙', '配合瞬移脱离限制'],
+    ['第九魂技', '舍身白龙陨', '燃烧血脉的拼命技'],
+  ] }],
+  yuanen: [{ label: '魂技（紫星灵弓 / 精灵王弓）', cols: ['魂环', '魂技', '要点'], rows: [
+    ['第一魂技', '神灵凝神（星灵箭）', '提高精神力、箭无虚发；命中后星光炸裂、二次攒射'],
+    ['第二魂技', '毒灵噬魂', '腐蚀精神、剧毒雾气、极致诅咒'],
+    ['第三魂技', '火灵命克', '炽热高温、持续灼烧、极致之火'],
+    ['第四魂技', '雨灵潮汐', '天降银丝箭雨，绵绵不绝'],
+    ['第五魂技', '雷灵战鼓（雷灵矢）', '天降雷罚、蓄力提升攻击与队友气势；可单体可群攻'],
+    ['第六魂技', '精灵体 / 光灵必杀', '身体虚幻、免疫伤害；瞬发狙击、极致之光'],
+    ['第七魂技', '精灵王真身 / 风灵御风', '元素亲和、王冠加身；自身敏捷与速度翻倍'],
+    ['第八魂技', '冰灵寒砺', '冻结、封印，极致之冰'],
+    ['第九魂技', '斗灵战神', '战斗力提升 300%，弓舞术、架招、卸力'],
+  ] }],
+  tangyu: [{ label: '魂技（五行麒麟 → 阴阳五行麒麟 → 天干麒麟）', cols: ['魂环', '魂技'], rows: [
+    ['第一魂技', '（阴、阳）木遁'], ['第二魂技', '（阴、阳）火遁'], ['第三魂技', '（阴、阳）金遁'], ['第四魂技', '（阴、阳）土遁'],
+    ['第五魂技', '（阴、阳）水遁'], ['第六魂技', '五行遁法 → 阴阳遁法 → 天干遁法'], ['第七魂技', '麒麟真身'],
+    ['第八魂技', '大五行神针 → 阴阳神针 → 天干神针'], ['第九魂技', '天地斩'],
+  ] }],
+};
+
+const CHARACTERS = [
+  { key: 'xuanyu', name: '蓝轩宇', alias: '唐轩宇', epithet: '龙神', role: '队长 · 龙神血脉', accent: '#e8c87e',
+    tags: ['金纹蓝银草', '银纹蓝银草', '九彩神级魂环', '龙神'],
+    kv: [
+      ['武魂', '金纹蓝银草（掌力量）＋银纹蓝银草（掌元素）→ 合而为一「龙神」；可增幅同伴武魂、压制敌方武魂'],
+      ['血脉', '金龙王、银龙王、龙神、蓝银皇、海神、修罗神'],
+      ['魂灵', '帝天（金眼黑龙王）、金魔（金丝魔猿）、寻宝兽、唐空空（空之虫）、严程'],
+      ['融合技', '龙神变、冰封龙枪；与白秀秀：深蓝凝视'],
+    ],
+    intro: '唐舞麟与古月娜之子，第二代龙神。两个蓝银草武魂分别掌力量与元素，九环九彩，每环由「元素掌控」与「金龙王技→龙神技」成对组成。',
+    extra: '本次像素优化：金银双色挑染、胸前龙纹金徽、双肩龙鳞金点、发丝与飘带高光；九魂技按原著最终形态补全。',
+    note: '超神器「天圣裂渊戟」、神器「命运之环」；枪法「千夫所指」「无定风波」。' },
+  { key: 'baixiu', name: '白秀秀', alias: '冻千秋', epithet: '魔魂大白鲨公主', role: '女主角 · 控制 / 强攻', accent: '#7fc4ff',
+    tags: ['魔魂大白鲨', '深渊冰魔龙', '魔后', '深蓝凝视'],
+    kv: [
+      ['本体 / 武魂', '十万年魔魂大白鲨化形 → 深渊魔龙鲨 → 深渊冰魔龙（魔后成为魂灵后逐步进化）'],
+      ['魂灵', '魔后（三十万年以上，本体深渊魔龙，十大凶兽之一）'],
+      ['领域', '大海无量领域、吞噬领域'],
+      ['融合技', '深蓝凝视（与蓝轩宇；进化后成为第四魂技）'],
+    ],
+    intro: '原为《龙王传说》的冻千秋，失忆后以「冻千秋」之名入学天斗学院，恢复记忆后改回白秀秀。与蓝梦琴并称「冰雪女神」，后与蓝轩宇结为夫妻。',
+    note: '装备：白银龙枪、银龙鳞片、地狱魔龙躯干骨。' },
+  { key: 'lanmeng', name: '蓝梦琴', alias: '', epithet: '冰雪女神', role: '双生武魂 · 控制 / 辅助', accent: '#9cdcff',
+    tags: ['冰天雪女', '玉凰琴→翡翠玉凰琴', '翡翠凤凰', '碧姬'],
+    kv: [
+      ['出身', '天斗星北斗城冰族；冰族首领一脉继承人；与白秀秀并称天斗学院「冰雪女神」'],
+      ['武魂', '双生武魂「冰天雪女 + 玉凰琴」；融合翡翠天鹅碧姬血脉后玉凰琴 → 翡翠玉凰琴 → 翡翠凤凰'],
+      ['魂灵', '碧姬（翡翠天鹅）'],
+    ],
+    intro: '白发蓝眸的冰族少女，双生武魂一攻一辅：冰天雪女主冰系强攻，玉凰琴主群控与治疗。',
+    note: '玉凰琴与冰天雪女各自拥有一套完整魂技；此处两套均按原著记录。' },
+  { key: 'qianlei', name: '钱磊', alias: '钱胖子', epithet: '召唤系', role: '召唤 / 控制', accent: '#e8c87e',
+    tags: ['召唤金钱', '黄金比蒙·金胖子', '第三魂环暗金'],
+    kv: [
+      ['武魂', '召唤金钱（召唤系）；精神力灵海境；可与召唤兽融合'],
+      ['魂灵 / 伴生兽', '黄金比蒙「金胖子」（上古洪荒比蒙王族血脉，赋予暗金色第三魂环）'],
+    ],
+    intro: '蓝轩宇的室友兼队友，召唤系魂师。平时没什么战斗力，却能借助「召唤之门」与黄金比蒙，在团队里撑起一片天。',
+    note: '原著对钱磊中段魂技的命名较少，本页只列书中出现过的名称，不补写未命名的魂技。',
+    skillNote: '另：原著中还有「召唤兽合体」的用法，对应的第三魂技即「本命召唤」。' },
+  { key: 'liufeng', name: '刘锋', alias: '疯子', epithet: '白龙王', role: '敏攻', accent: '#8cc8f4',
+    tags: ['白龙枪→白龙王枪', '荆棘龙', '敏攻系'],
+    kv: [
+      ['武魂', '白龙枪 → 白龙王枪（被蓝轩宇龙神血脉气息刺激后进化）'],
+      ['魂灵', '荆棘龙'],
+    ],
+    intro: '蓝轩宇的室友兼队友，速度在班级里是第一，却一度缺乏力量。靠着拼命般的努力与蓝轩宇的辅助，白龙枪最终进化为白龙王枪。',
+    note: '原著未明确命名其余魂技；网传同人小说里的「白龙体」「白龙劲」等并非原著，故不收录。',
+    skillNote: '魂技：第五魂技·次元裂隙、第九魂技·舍身白龙陨（燃烧血脉的拼命技）。' },
+  { key: 'yuanen', name: '原恩辉辉', alias: '', epithet: '精灵王', role: '强攻 / 控制', accent: '#9ce0b8',
+    tags: ['紫星灵弓→精灵王弓', '幻之精灵龙', '异色瞳', '泰坦血脉+精灵王血脉'],
+    kv: [
+      ['身世', '精灵族公主云蓼与泰坦巨猿家族族长原恩风雨之子；原恩夜辉后人；精灵族成年后自选性别（选男）'],
+      ['武魂', '紫星灵弓 → 精灵王弓'],
+      ['魂灵', '幻之精灵龙'],
+      ['魂环', '黑、黑、黑、黑、黑、红、红、红、红（后四环为自产魂环）'],
+    ],
+    intro: '男身女貌的精灵与泰坦混血，长着尖长耳朵与紫红/紫罗兰异色瞳；十二岁便是魂王。一柄精灵王弓可射五行元素箭与法则之箭。',
+    extra: '自创魂技：爆裂箭、精灵王箭、绝死一箭·永生；特殊能力：虚无、精灵王、轮回之眼、封魔之力、移形换影、幻刻、法则之箭。',
+    note: '武魂融合技「大五行精灵箭」需与唐雨格配合。' },
+  { key: 'tangyu', name: '唐雨格', alias: '', epithet: '天干麒麟', role: '强攻 / 控制', accent: '#78d8bc',
+    tags: ['五行麒麟→天干麒麟', '阴阳混沌鸟', '唐门嫡传', '五色发丝'],
+    kv: [
+      ['身份', '唐门嫡传弟子；原外院三年级常任班长（长蓝轩宇两届，后降级同届）；「同阶无敌、五环第一」'],
+      ['武魂', '五行麒麟 → 阴阳五行麒麟 → 天干麒麟（融合阴阳混沌鸟）'],
+      ['魂灵', '阴阳混沌鸟'],
+      ['天赋', '麒麟分身（分出十个分身）'],
+    ],
+    intro: '能自由驾驭金、木、水、火、土五行遁法的麒麟武魂持有者；五色发丝正是五行之色的写照。后来融合阴阳混沌鸟，进化为天干麒麟，拥有十种极致属性。',
+    extra: '自创魂技：大五行神光、天干神光 / 混沌神光、神光接续、五行轮转 + 阴阳轮转。',
+    note: '武魂融合技「大五行精灵箭」（与原恩辉辉）；「五位一体融合技」以白秀秀为主体，与蓝梦琴、原恩辉辉、蓝轩宇合力施展。' },
+];
+
+function skillTable(group) {
+  const ths = group.cols.map((c) => '<th>' + c + '</th>').join('');
+  const trs = group.rows.map((r) => '<tr>' + r.map((cell, i) => '<td' + (i === r.length - 1 && group.cols.length > 2 ? ' class="hl"' : '') + '>' + cell + '</td>').join('') + '</tr>').join('');
+  return '<div class="skillblock"><div class="slabel">' + group.label + '</div><table class="skills"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
+}
+
+function render() {
+  document.getElementById('lineup').innerHTML = CHARACTERS.map((c) =>
+    '<div class="one"><img src="seven/' + c.key + '-walk.gif" alt="' + c.name + ' 四方向走路循环" width="128" height="192" loading="lazy"><div class="ln">' + c.name + '</div><div class="le">' + (c.epithet || '') + '</div></div>'
+  ).join('');
+
+  document.getElementById('cards').innerHTML = CHARACTERS.map((c) => {
+    const kv = c.kv.map(([k, v]) => '<div class="kv"><b>' + k + '</b>' + v + '</div>').join('');
+    const groups = (SKILLS[c.key] || []).map(skillTable).join('');
+    const extra = c.extra ? '<div class="kv"><b>补充</b>' + c.extra + '</div>' : '';
+    const note = c.note ? '<div class="sknote">' + c.note + '</div>' : '';
+    const skillNote = c.skillNote ? '<div class="sknote">' + c.skillNote + '</div>' : '';
+    return '<article class="card" style="--accent:' + (c.accent || '#e8c87e') + '" id="' + c.key + '">' +
+      '<div class="visual"><img class="walk" src="seven/' + c.key + '-walk.gif" alt="' + c.name + ' 四方向走路循环" width="128" height="192">' +
+      '<img src="seven/' + c.key + '-portrait.png" alt="' + c.name + ' 像素头像" style="width:64px;height:auto;image-rendering:pixelated;margin-top:4px;border:1px solid rgba(232,200,126,.18);background:#0a101c;">' +
+      '<div class="links"><a href="seven/' + c.key + '-walk@4x.png">精灵表 @4x</a> · <a href="seven/' + c.key + '-walk.gif">GIF</a></div></div>' +
+      '<div class="info"><div class="name-row"><span class="name">' + c.name + '</span>' +
+      (c.alias ? '<span class="alias">' + c.alias + '</span>' : '') +
+      '<span class="epithet">' + c.epithet + '</span><span class="role">' + c.role + '</span></div>' +
+      '<div class="tags">' + c.tags.map((t) => '<span class="tag">' + t + '</span>').join('') + '</div>' +
+      kv + '<div class="intro">' + c.intro + '</div>' + groups + extra + skillNote + note + '</div></article>';
+  }).join('');
+}
+
+render();
+</script>
+</body>
+</html>

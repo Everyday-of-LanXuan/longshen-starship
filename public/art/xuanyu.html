@@ -46,7 +46,7 @@
 <body>
 <header>
   <h1>蓝轩宇 · 像素形象与走路循环</h1>
-  <div class="sub">参考立绘 → 32×48 像素小人 · 4 方向 × 4 帧 · 黑发蓝眼 / 白底绿纹外套 / 金腰带 / 绿飘带 / 白裤 / 青绿短靴</div>
+  <div class="sub">参考立绘 → 32×48 像素小人 · 4 方向 × 4 帧 · 黑发蓝眼 / 白底绿纹外套 / 金腰带 / 绿飘带 / 白裤 / 青绿短靴 · 优化版：金银挑染 + 龙纹金徽 + 肩甲金点</div>
 </header>
 <main>
   <section class="cards" id="cards">
@@ -71,18 +71,19 @@
         <a href="xuanyu-walk@4x.png" download>下载精灵表 4x</a>
         <a href="xuanyu-walk.gif" download>下载 GIF 预览</a>
         <a href="xuanyu-portrait.png" download>下载像素头像</a>
+        <a href="shrek-seven.html">史莱克七怪像素图鉴 →</a>
       </div>
     </section>
     <section class="box">
       <h2>像素头像 + 设定对照</h2>
       <img class="portrait" src="xuanyu-portrait.png" alt="蓝轩宇像素头像" />
-      <p>还原参考立绘的要点：近黑短发配青蓝高光与呆毛、大蓝眼与淡腮红；白色立领外套、绿色肩饰与金边内襟、金色腰带（双扣与垂穗）；左腰垂绿色长飘带；白裤配青绿短靴（绿靴口、白鞋尖）；背后可见绿色发带与金饰、长飘带。</p>
+      <p>还原参考立绘的要点：近黑短发配青蓝高光与呆毛、大蓝眼与淡腮红；白色立领外套、绿色肩饰与金边内襟、金色腰带（双扣与垂穗）；左腰垂绿色长飘带；白裤配青绿短靴（绿靴口、白鞋尖）；背后可见绿色发带与金饰、长飘带。<b>2026-12 优化版</b>新增：金银双色挑染（金龙王血脉）、胸前龙纹金徽、双肩龙鳞金点、更亮的发丝与飘带高光。</p>
       <p>动作：正面/背面为原地踏步（左右交替抬脚 + 手臂反向摆动 + 身体 1px 起伏 + 飘带摆动）；侧面为前后迈步（前后腿交替伸出 4px / 后摆 3px，手臂反向摆）。</p>
-      <p>生成脚本：<code>tools/art/gen_xuanyu_sprite.py</code>（Python 3.12 + Pillow，纯程序化像素绘制，可改参数重出）。</p>
+      <p>生成脚本：<code>tools/art/gen_shrek_seven.py</code>（Python 3.12 + Pillow，纯程序化像素绘制，七怪统一模板；旧的 <code>gen_xuanyu_sprite.py</code> 为初版，保留作对照）。</p>
     </section>
   </div>
 </main>
-<footer>非商业同人像素形象 · 参考《终极斗罗》蓝轩宇立绘 · 资源位于 <code>public/art/</code></footer>
+<footer>非商业同人像素形象 · 参考《终极斗罗》蓝轩宇立绘 · 资源位于 <code>public/art/</code> · 同系列：<a href="shrek-seven.html" style="color:#8fb6d8">史莱克七怪图鉴</a></footer>
 <script>
   const toggle = document.getElementById('toggle');
   const speed = document.getElementById('speed');
