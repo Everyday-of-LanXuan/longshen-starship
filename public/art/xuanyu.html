@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>蓝轩宇 · 像素形象与走路循环</title>
+<style>
+  :root { --gold:#e8c87e; --cyan:#7fd8ff; --ink:#070b13; --panel:#0d1524; --line:rgba(232,200,126,.22); --dur:.72s; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 18px 60px; color: #d5e2f2; font-family: "STSong", "SimSun", "Microsoft YaHei", serif;
+    background: radial-gradient(1100px 500px at 50% 0%, rgba(40, 80, 140, .25), transparent 70%), var(--ink); }
+  header, main { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 4px; color: var(--gold); font-weight: 500; }
+  .sub { font-size: 12px; color: #8fa6c8; letter-spacing: 1px; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 22px 0 8px; }
+  .card { border: 1px solid var(--line); background: var(--panel); padding: 14px 10px 10px; text-align: center; position: relative; }
+  .card .tag { position: absolute; left: 8px; top: 6px; font-size: 11px; color: var(--gold); letter-spacing: 2px; }
+  .stage { height: 192px; display: flex; justify-content: center; align-items: flex-end; margin-top: 14px; }
+  .sprite { width: 128px; height: 192px; image-rendering: pixelated; background-image: url("xuanyu-walk@4x.png");
+    background-size: 512px 768px; background-repeat: no-repeat; animation: walk var(--dur) steps(4) infinite; }
+  .sprite.paused { animation-play-state: paused; }
+  .dir-down  { background-position-y: 0; }
+  .dir-left  { background-position-y: -192px; }
+  .dir-right { background-position-y: -384px; }
+  .dir-up    { background-position-y: -576px; }
+  @keyframes walk { from { background-position-x: 0; } to { background-position-x: -512px; } }
+  @media (prefers-reduced-motion: reduce) { .sprite { animation: none; } }
+  .ctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0 22px; font-size: 12px; color: #9fb2ce; }
+  .ctl input[type=range] { width: 180px; accent-color: var(--gold); }
+  .ctl button { background: #152238; border: 1px solid rgba(120,150,190,.35); color: #cfe0f5; padding: 7px 14px; cursor: pointer; font-family: inherit; font-size: 12px; }
+  .ctl button:hover { border-color: var(--gold); color: var(--gold); }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .box { border: 1px solid var(--line); background: var(--panel); padding: 14px 16px; }
+  .box h2 { margin: 0 0 8px; font-size: 14px; letter-spacing: 2px; color: var(--gold); font-weight: 500; }
+  .box p { margin: 4px 0 10px; font-size: 12px; line-height: 1.9; color: #a9bcd8; }
+  .sheet { max-width: 100%; image-rendering: pixelated; border: 1px solid rgba(120,150,190,.2); background: #e9eee4; }
+  .portrait { width: 156px; height: 156px; image-rendering: pixelated; border: 1px solid var(--line); background: #e9eee4; vertical-align: middle; margin-right: 12px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .links a { font-size: 12px; color: var(--cyan); border: 1px solid rgba(127,216,255,.3); padding: 5px 10px; text-decoration: none; }
+  .links a:hover { border-color: var(--cyan); background: rgba(127,216,255,.08); }
+  code { color: #bfe9ff; background: rgba(127,216,255,.1); padding: 1px 5px; font-size: 12px; }
+  footer { max-width: 1080px; margin: 28px auto 0; color: #5d7293; font-size: 12px; }
+  @media (max-width: 820px) { .cards { grid-template-columns: repeat(2, 1fr); } .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>蓝轩宇 · 像素形象与走路循环</h1>
+  <div class="sub">参考立绘 → 32×48 像素小人 · 4 方向 × 4 帧 · 黑发蓝眼 / 白底绿纹外套 / 金腰带 / 绿飘带 / 白裤 / 青绿短靴</div>
+</header>
+<main>
+  <section class="cards" id="cards">
+    <div class="card"><span class="tag">正面</span><div class="stage"><div class="sprite dir-down" data-dir="down"></div></div></div>
+    <div class="card"><span class="tag">朝左</span><div class="stage"><div class="sprite dir-left" data-dir="left"></div></div></div>
+    <div class="card"><span class="tag">朝右</span><div class="stage"><div class="sprite dir-right" data-dir="right"></div></div></div>
+    <div class="card"><span class="tag">背面</span><div class="stage"><div class="sprite dir-up" data-dir="up"></div></div></div>
+  </section>
+  <div class="ctl">
+    <button id="toggle">暂停</button>
+    <label>速度 <input id="speed" type="range" min="0.24" max="1.2" step="0.04" value="0.72" /> <span id="speedTxt">0.72s / 循环</span></label>
+    <span>滑动鼠标可看动画；静态单帧见下方精灵表（4 帧一行，从上到下：正面 / 朝左 / 朝右 / 背面）。</span>
+  </div>
+
+  <div class="layout">
+    <section class="box">
+      <h2>精灵表 · 4 方向 × 4 帧</h2>
+      <img class="sheet" src="xuanyu-walk@4x.png" alt="蓝轩宇走路精灵表（4 方向 × 4 帧，4 倍放大）" />
+      <p>每格 <code>32×48</code>；<code>xuanyu-walk.png</code> 为原始尺寸（128×192），<code>xuanyu-walk@4x.png</code> 为 4 倍最近邻放大（512×768）。</p>
+      <div class="links">
+        <a href="xuanyu-walk.png" download>下载精灵表 1x</a>
+        <a href="xuanyu-walk@4x.png" download>下载精灵表 4x</a>
+        <a href="xuanyu-walk.gif" download>下载 GIF 预览</a>
+        <a href="xuanyu-portrait.png" download>下载像素头像</a>
+      </div>
+    </section>
+    <section class="box">
+      <h2>像素头像 + 设定对照</h2>
+      <img class="portrait" src="xuanyu-portrait.png" alt="蓝轩宇像素头像" />
+      <p>还原参考立绘的要点：近黑短发配青蓝高光与呆毛、大蓝眼与淡腮红；白色立领外套、绿色肩饰与金边内襟、金色腰带（双扣与垂穗）；左腰垂绿色长飘带；白裤配青绿短靴（绿靴口、白鞋尖）；背后可见绿色发带与金饰、长飘带。</p>
+      <p>动作：正面/背面为原地踏步（左右交替抬脚 + 手臂反向摆动 + 身体 1px 起伏 + 飘带摆动）；侧面为前后迈步（前后腿交替伸出 4px / 后摆 3px，手臂反向摆）。</p>
+      <p>生成脚本：<code>tools/art/gen_xuanyu_sprite.py</code>（Python 3.12 + Pillow，纯程序化像素绘制，可改参数重出）。</p>
+    </section>
+  </div>
+</main>
+<footer>非商业同人像素形象 · 参考《终极斗罗》蓝轩宇立绘 · 资源位于 <code>public/art/</code></footer>
+<script>
+  const toggle = document.getElementById('toggle');
+  const speed = document.getElementById('speed');
+  const speedTxt = document.getElementById('speedTxt');
+  let paused = false;
+  toggle.addEventListener('click', () => {
+    paused = !paused;
+    document.querySelectorAll('.sprite').forEach((el) => el.classList.toggle('paused', paused));
+    toggle.textContent = paused ? '播放' : '暂停';
+  });
+  speed.addEventListener('input', () => {
+    const v = Number(speed.value);
+    document.documentElement.style.setProperty('--dur', v + 's');
+    speedTxt.textContent = v.toFixed(2) + 's / 循环';
+  });
+</script>
+</body>
+</html>

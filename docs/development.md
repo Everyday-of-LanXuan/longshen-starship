@@ -56,6 +56,16 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 
 只改 `game-data.ts`，并在 `test/game.test.ts` 更新对应断言；不要在 handler 或前端写数字。
 
+## 像素角色：蓝轩宇
+
+- 资源目录：`public/art/`
+  - `xuanyu-walk.png`：精灵表 128×192。4 行依次为「正面 / 朝左 / 朝右 / 背面」，每行 4 帧走路循环，每帧 32×48；朝左由朝右水平镜像。
+  - `xuanyu-walk@4x.png`：同表 4 倍最近邻（512×768）；`xuanyu-walk.gif`：四方向 16 帧循环预览；`xuanyu-portrait.png`：正面头部裁切的像素头像。
+  - `xuanyu.html`：交互预览页（CSS `steps(4)` 精灵动画、速度/暂停控制、下载链接）；`pnpm dev` 后访问 `/art/xuanyu.html`。
+- 设定对照：黑发蓝眼（青蓝高光 + 呆毛）、白底绿纹立领外套（绿肩饰 / 金边内襟 / 金扣）、金腰带（双扣 + 垂穗）、左腰绿飘带、白裤、青绿短靴（绿靴口 / 白鞋尖）；背面为绿色发带 + 金饰、背部绿纹与金徽、两条长飘带。
+- 动作：正面/背面原地踏步（左右脚交替抬起、手臂反向摆动、身体 1px 起伏、飘带摆动）；侧面为前后迈步（前腿 +4px / 后腿 −3px 交替，手臂反向摆）。
+- 生成脚本：`tools/art/gen_xuanyu_sprite.py`（Python 3.12 + Pillow，纯程序化像素绘制）。改完重跑即覆写 `public/art/` 下资源；精灵表列=帧、行=方向，接入时切 `background-position` 即可。
+
 ## 本地检查
 
 ```bash
