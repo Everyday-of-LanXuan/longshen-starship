@@ -99,7 +99,7 @@ export const MOVE_BOUNDS = { min: 0.04, max: 0.96 } as const;
 export const REGIONS: readonly RegionView[] = [
   {
     key: 'plain', name: '武魂平原', sub: '斗罗城 · 主城', color: '#e8c87e', lv: '安全区', minLevel: 1,
-    img: '/map/regions/plain.png',
+    img: '/map/regions/plain.webp',
     desc: '斗罗城坐落在平原中央，武魂广场、任务大厅与拍卖行都在这里。',
     actions: ['mission', 'rest', 'boss'],
     spots: ['斗罗城', '武魂广场', '任务大厅', '拍卖行', '竞技场', '锻造街'],
@@ -107,7 +107,7 @@ export const REGIONS: readonly RegionView[] = [
   },
   {
     key: 'shrek', name: '史莱克城', sub: '学院 · 海神湖 · 唐门 · 斗兽场', color: '#7fd8ff', lv: '3 级起', minLevel: 3,
-    img: '/map/regions/shrek.png',
+    img: '/map/regions/shrek.webp',
     desc: '斗罗星第一大城：西北是史莱克学院与海神阁，海神湖波光潋滟；东北是唐门与传灵塔；东南斗兽场鼓声不息；南街商铺林立，云端之上还有一座天空之城。',
     actions: ['cultivate', 'mission', 'arena', 'shop', 'boss'],
     spots: ['史莱克学院', '海神阁', '海神湖', '唐门', '传灵塔', '斗兽场', '商铺街', '拍卖行', '天空之城', '中央广场'],
@@ -115,7 +115,7 @@ export const REGIONS: readonly RegionView[] = [
   },
   {
     key: 'forest', name: '星斗大森林', sub: '万兽之森', color: '#7dffb0', lv: '1 级起', minLevel: 1,
-    img: '/map/regions/forest.png',
+    img: '/map/regions/forest.webp',
     desc: '魂兽栖息之地，猎杀魂兽可淬炼魂力，也有机会获得魂环。',
     actions: ['hunt', 'cultivate', 'boss'],
     spots: ['星斗大森林', '生命之湖', '魂兽祭坛', '十年区', '万年区', '核心禁地'],
@@ -123,23 +123,23 @@ export const REGIONS: readonly RegionView[] = [
   },
   {
     key: 'ice', name: '极北冰原', sub: '霜寂之北', color: '#bfefff', lv: '6 级起', minLevel: 6,
-    img: '/map/regions/ice.png',
+    img: '/map/regions/ice.webp',
     desc: '极光与暴雪之下，雪魂兽成群迁徙，冰层下封存着万年前的残骸。',
     actions: ['hunt', 'explore', 'boss'],
     spots: ['极北冰原', '冰晶洞窟', '雪原营地', '极光台'],
     walkable: WALKABLE.ice,
   },
   {
-    key: 'sky', name: '天空之城', sub: '浮空之境', color: '#c9b6ff', lv: '10 级起', minLevel: 10,
-    img: '/map/regions/sky.png',
+    key: 'sky', name: '永恒之城', sub: '浮空之境', color: '#c9b6ff', lv: '10 级起', minLevel: 10,
+    img: '/map/regions/sky.webp',
     desc: '云海之上的浮空城，风元素与遗迹交织，只有强者能登临。',
     actions: ['explore', 'mission', 'boss'],
-    spots: ['天空之城', '浮空祭坛', '风之回廊', '雷云之巅'],
+    spots: ['永恒之城', '浮空祭坛', '风之回廊', '雷云之巅'],
     walkable: WALKABLE.sky,
   },
   {
     key: 'battle', name: '荒古战场', sub: '万年前的回响', color: '#ffab6b', lv: '4 级起', minLevel: 4,
-    img: '/map/regions/battle.png',
+    img: '/map/regions/battle.webp',
     desc: '自由 PvP 区，魂力紊乱、亡魂不散，掉落翻倍。',
     actions: ['hunt', 'explore', 'boss'],
     spots: ['荒古战场', '断剑峡谷', '魂骨矿脉', '残破要塞'],
@@ -147,7 +147,7 @@ export const REGIONS: readonly RegionView[] = [
   },
   {
     key: 'swamp', name: '幽冥沼泽', sub: '瘴起之地', color: '#b58cff', lv: '5 级起', minLevel: 5,
-    img: '/map/regions/swamp.png',
+    img: '/map/regions/swamp.webp',
     desc: '毒瘴弥漫，古墓与亡者渡口藏在沼泽深处。',
     actions: ['explore', 'hunt', 'boss'],
     spots: ['幽冥沼泽', '毒瘴林', '古墓群', '亡者渡口'],
@@ -155,7 +155,7 @@ export const REGIONS: readonly RegionView[] = [
   },
   {
     key: 'volcano', name: '落日火山', sub: '赤炎之南', color: '#ff8f6a', lv: '7 级起', minLevel: 7,
-    img: '/map/regions/volcano.png',
+    img: '/map/regions/volcano.webp',
     desc: '火山口终年喷发，火属性魂兽与地火精华在此汇聚。',
     actions: ['hunt', 'explore', 'boss'],
     spots: ['落日火山', '熔岩洞', '火灵祭坛', '岩浆瀑布'],
@@ -163,7 +163,7 @@ export const REGIONS: readonly RegionView[] = [
   },
   {
     key: 'sea', name: '海神海域', sub: '潮汐与深蓝', color: '#6fb8ff', lv: '8 级起', minLevel: 8,
-    img: '/map/regions/sea.png',
+    img: '/map/regions/sea.webp',
     desc: '海神岛残留神念，深海沟中栖息着巨大的海魂兽。',
     actions: ['explore', 'hunt', 'boss'],
     spots: ['海神海域', '海神岛', '深海沟', '沉船遗迹'],
@@ -171,7 +171,7 @@ export const REGIONS: readonly RegionView[] = [
   },
   {
     key: 'abyss', name: '深渊裂隙', sub: '不可回望之底', color: '#ff5f7a', lv: '12 级起', minLevel: 12,
-    img: '/map/regions/abyss.png',
+    img: '/map/regions/abyss.webp',
     desc: '深渊气息不断外溢，深渊圣君的投影在此降临。',
     actions: ['boss', 'explore'],
     spots: ['深渊裂隙', '地狱路入口', '深渊祭坛', '深渊圣君'],
@@ -184,7 +184,7 @@ export const REGION_BY_KEY: ReadonlyMap<RegionKey, RegionView> = new Map(
 );
 
 export const TELEPORT: TeleportView = {
-  hubImage: '/map/teleport-hub.png',
+  hubImage: '/map/teleport-hub.webp',
   cost: 50,
   cooldownSec: 30,
   order: ['shrek', 'forest', 'ice', 'sky', 'battle', 'swamp', 'volcano', 'sea', 'abyss', 'plain'],
@@ -245,7 +245,7 @@ export const BOSSES: Record<RegionKey, BossSpec> = {
     cooldownMs: 1000, rewardExp: 190, rewardCrystals: 130,
   },
   sky: {
-    name: '风雷翼王', title: '天空之城 · 云海霸主',
+    name: '风雷翼王', title: '永恒之城 · 云海霸主',
     maxHp: 60_000, respawnMs: 30_000, damageBase: 80, damagePerLevel: 14, damageSpread: 50,
     cooldownMs: 1000, rewardExp: 320, rewardCrystals: 220,
   },

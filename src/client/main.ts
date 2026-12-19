@@ -5,8 +5,9 @@ import type {
   ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, Soul, SoulPassive,
   StoredSession, TeleportView,
 } from '../contract.ts';
-import { SoulSchema, StoredSessionSchema, WALK_COLS, WALK_ROWS } from '../contract.ts';
+import { SoulSchema, StoredSessionSchema } from '../contract.ts';
 import { parseServerMessage } from './guards.ts';
+import { isWalkableCell, stepFacing, type Facing } from './walk.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -112,7 +113,6 @@ function bossSheet(region: RegionKey): string {
 }
 
 /** 像素小人的朝向与走路状态（按玩家名记录，仅前端表现）。 */
-type Facing = 'down' | 'left' | 'right' | 'up';
 const facing = new Map<string, Facing>();
 const lastPositions = new Map<string, { x: number; y: number }>();
 const walking = new Set<string>();
@@ -284,9 +284,7 @@ function currentRegion(): RegionView | undefined {
 
 /** 与 server 的 isWalkable 同规则：地图点击落在阻挡格就不移动。 */
 function isWalkableSpot(region: RegionView, x: number, y: number): boolean {
-  const cx = Math.min(WALK_COLS - 1, Math.max(0, Math.floor(x * WALK_COLS)));
-  const cy = Math.min(WALK_ROWS - 1, Math.max(0, Math.floor(y * WALK_ROWS)));
-  return region.walkable[cy * WALK_COLS + cx] === '1';
+  return isWalkableCell(region.walkable, x, y);
 }
 
 function render(): void {
@@ -377,7 +375,13 @@ function renderActions(region: RegionView): void {
   const teleport = document.createElement('button');
   teleport.className = 'tp';
   teleport.textContent = '开启万象传送阵';
-  teleport.addEventListener('click', () => $('hub').classList.add('on'));
+  teleport.addEventListener('click', () => {
+    const image = $('hubimg') as HTMLImageElement;
+    if (state.teleport && image.getAttribute('src') !== state.teleport.hubImage) {
+      image.src = state.teleport.hubImage;
+    }
+    $('hub').classList.add('on');
+  });
   box.appendChild(teleport);
 }
 
@@ -444,17 +448,11 @@ function renderMarkers(): void {
   for (const entry of state.roster) {
     if (entry.region !== region) continue;
     const prev = lastPositions.get(entry.name);
-    let dir = facing.get(entry.name) ?? 'down';
-    let moving = false;
-    if (prev) {
-      const dx = entry.x - prev.x;
-      const dy = entry.y - prev.y;
-      if (Math.abs(dx) + Math.abs(dy) > 0.003) {
-        moving = true;
-        if (Math.abs(dx) > Math.abs(dy) * 0.8) dir = dx < 0 ? 'left' : 'right';
-        else dir = dy < 0 ? 'up' : 'down';
-      }
-    }
+    const step = prev
+      ? stepFacing(entry.x - prev.x, entry.y - prev.y, facing.get(entry.name) ?? 'down')
+      : { facing: facing.get(entry.name) ?? 'down', moving: false };
+    const dir = step.facing;
+    const moving = step.moving;
     facing.set(entry.name, dir);
     lastPositions.set(entry.name, { x: entry.x, y: entry.y });
     if (moving) {
@@ -572,7 +570,6 @@ document.addEventListener('keydown', (event) => {
 function buildHub(): void {
   const teleport = state.teleport;
   if (!teleport) return;
-  ($('hubimg') as HTMLImageElement).src = teleport.hubImage;
   const layer = $('hots');
   layer.innerHTML = '';
   teleport.order.forEach((key, index) => {

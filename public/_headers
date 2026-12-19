@@ -1,0 +1,23 @@
+# Cloudflare Workers Static Assets 响应头（https://developers.cloudflare.com/workers/static-assets/headers/）
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# 主页面（唯一需要严格 CSP 的文档）：无内联脚本/样式，只连同源 WS
+/
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
+/index.html
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
+# 地图与美术资源：静态资源，可缓存 1 天
+/map/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/art/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  # 图鉴 / 预览页是自包含的静态文档，含内联样式与脚本
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'

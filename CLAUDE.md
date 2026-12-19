@@ -34,7 +34,7 @@
 | 视图 | `src/server/view.ts` | `SelfState` / `RosterEntry` 组装 | 纯逻辑 / 契约类型 |
 | 日志 | `src/server/log.ts` | LogTape 配置与 `appLogger()` | LogTape |
 | 状态宿主 | `src/server/ship.ts` | storage、串行队列、广播、handler | 以上全部 |
-| 入口 | `src/server/worker.ts` | 路由 + 日志初始化 | ship / registry / log |
+| 入口 | `src/server/worker.ts` | 路由 + 日志初始化 | ship / log |
 | 前端 | `src/client/*.ts` | 渲染、交互、入站校验（`guards.ts`） | `src/contract.ts` |
 
 规则：
@@ -117,7 +117,7 @@
 ```bash
 pnpm typecheck   # Worker + 前端 + 测试 三套 tsconfig
 pnpm lint        # oxlint：any / 非空断言 / console / 前端跨界 import
-pnpm test        # 9 项数值对账
+pnpm test        # 数值对账、结算回放与走路/碰撞等单测
 ```
 
 或直接 `pnpm check`（上面三条串联）。改动前端时另跑 `pnpm build:client`。

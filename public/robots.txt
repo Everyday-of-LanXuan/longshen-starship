@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+# 非官方同人学习 Demo；不想被收录可在部署时改成 Disallow: /

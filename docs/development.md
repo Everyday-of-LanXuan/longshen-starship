@@ -57,7 +57,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 ## 扩展一个区域
 
 1. `src/server/game-data.ts`：在 `REGIONS` 增加条目（含 `minLevel`）、`TELEPORT.order` 加入 key；
-2. `public/map/regions/<key>.png` 放入地图（史莱克城大图由 `tools/map/gen_shrek_city.py` 生成：68×44 格、3 倍输出 3264×2112）；
+2. `public/map/regions/<key>.png` 放源图（史莱克城大图由 `tools/map/gen_shrek_city.py` 生成：68×44 格、3 倍输出 3264×2112），再运行 `tools/map/gen_webp.py` 生成运行时 `.webp`；
 3. `src/contract.ts`：`RegionKeySchema` 增加枚举值；
 4. `test/game.test.ts`：补一条区域行动或传送的数值断言。
 5. `tools/map/gen_walkable.py`：在 `SPAWNS` 与规则里补上新区域并重跑，生成 `src/server/map-walkable.ts`（同时 `game-data.ts` 的 `SPAWNS` 也要补）。
@@ -129,3 +129,15 @@ node test/e2e.mjs http://127.0.0.1:8787
 - WebSocket 连不上：`wrangler dev` 日志里看 `/ws` 转发是否到 DO；确认 `wrangler.toml` 的 `SHIPS` 绑定与 migration。
 - 前端无反应：先跑 `pnpm build:client`，`public/js/` 不进仓库。
 - 存档异常：DO storage 的 key 是 `player:<name>`，坏档会被 `PlayerRecordSchema` 拦下并按新档处理。
+
+## 工程完善（P3）
+
+- **命名**：原 `sky` 区「天空之城」改名 **「永恒之城」**（与史莱克城内的「天空之城」地标区分开）。改动点：`REGIONS.sky.name` / `spots[0]`、`BOSSES.sky.title`、`sky.png` 烘焙标题（`tools/map/patch_sky_title.py` 原位重绘为「永恒之城」）、Boss 图鉴 META、`sky.webp`。史莱克城里的「天空之城」地标保持不变。
+- **测试覆盖**：
+  - `test/game.test.ts`：数值、回放、Boss、等级门槛、武魂被动、行走网格、资源存在性、命名等（23 项）。
+  - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing` 朝向判定、`isWalkableCell` 取格/边界/水域阻挡）2 项；`pnpm test` 同时跑两份（共 25 项）。
+  - `test/e2e.mjs`：双客户端冒烟——令牌/武魂被动/十区 Boss → roster 广播 → 世界频道 → 移动 → 攻 Boss 双端 boss 广播 → 传送 → 错误令牌 → 带令牌重连恢复坐标。
+- **资源**：`tools/map/gen_webp.py` 把地图源图 PNG 转无损 WebP（总计约 394KB → 134KB，约 34%），`game-data.ts` 的 `img` / `hubImage` 指向 `.webp`；PNG 作为源图保留给生成器。传送阵大图 `#hubimg` 改为 `loading="lazy"` + 首次打开传送阵时才设 `src`。
+- **安全头**：`public/_headers`（Workers Static Assets）设置 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`COOP`；`/art/*` 单独放宽内联样式脚本（图鉴页自包含），并给 `/map/*`、`/art/*` 加 `Cache-Control`。`public/robots.txt` 一并补上。
+- **文档**：README 重写（特色表 / 截图 / 快速开始 / 命令 / 玩法 / 目录 / 部署说明）；`plans/README.md` 说明计划归档与历史路径；`CLAUDE.md` 修正过时事实（`registry` → 仅 `ship / log`、单测描述）。
+- **部署**：`wrangler deploy --dry-run` 验证通过；本机未登录 Cloudflare 账号，改用 `wrangler deploy --temporary` 的临时预览账号成功上传（48 assets / Worker 启动 38 ms，URL 见 `plans/feat/world-map-teleport/07-…md`）。正式 `wrangler deploy` 仍需账号与 Secrets，步骤见 README「部署」。本机网络无法直连 `*.workers.dev`（DNS 污染、连接超时），临时 URL 未能从本机回归；上传与部署 API 均返回成功。

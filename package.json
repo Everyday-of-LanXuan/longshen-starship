@@ -13,7 +13,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "build:client": "node scripts/build-client.mjs",
-    "test": "node --test test/game.test.ts",
+    "test": "node --test test/game.test.ts test/walk.test.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json && tsc -p tsconfig.test.json",
     "lint": "oxlint src test",
     "check": "pnpm typecheck && pnpm lint && pnpm test"

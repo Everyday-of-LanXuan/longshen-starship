@@ -1,12 +1,40 @@
 # 龙神星舰 · 斗罗世界
 
-《终极斗罗》同人联机养成网页 Demo（非官方）。
+《终极斗罗》同人联机养成网页 Demo（**非官方**、非商业，仅供学习交流）。
 
-Cloudflare Workers + Durable Objects + TypeScript：每艘星舰一个 Durable Object，
-状态存在 SQLite-backed storage 中；十块区域地形与万象传送阵的数据全部来自
-`src/server/game-data.ts`（唯一数值来源）。
+> 角色与设定版权归原作者唐家三少及版权方所有。
 
-## 运行
+![龙神星舰 · 斗罗世界](public/art/og-cover.png)
+
+打开页面输入魂师名讳与武魂即可进入斗罗世界：十区像素大地图、万象传送阵、十位世界 Boss、
+可走路的像素小人、武魂被动与等级门槛——全部跑在 Cloudflare Workers + Durable Objects 上。
+输入相同「星舰编号」的玩家进入同一艘星舰，共享在线列表、世界频道与 Boss 战况。
+
+## 特色
+
+| 模块 | 说明 |
+|---|---|
+| 十区地图 | 武魂平原、史莱克城（68×44 大城）、星斗大森林、极北冰原、**永恒之城**、荒古战场、幽冥沼泽、落日火山、海神海域、深渊裂隙 |
+| 像素魂师 | 蓝轩宇四方向走路精灵（移动时自动换向 + 逐帧走路，停下回待机）、顶栏头像；地图上所有在线魂师都是像素小人 |
+| 世界 Boss | 十区各一位专属 Boss（守擂斗罗·狂狮 / 海神投影 / 泰坦巨猿 / 冰碧帝皇蝎 / 风雷翼王 / 断剑战将 / 碧磷蛇皇 / 火龙王·赤王 / 深海魔鲸王 / 深渊圣君），独立血量、冷却、奖励与重生；地图立绘 + 右侧血条面板 + 受击抖动 |
+| 行动与成长 | 静心修炼（2 秒一步惰性回放，无任何定时器）、委托、猎杀、探索、歇脚、斗兽场、商铺淬炼；升级 + 每 10 级凝聚魂环 |
+| 武魂被动 | 金纹 · 生生不息（修炼 +10%）/ 银纹 · 聚财（魂币 +20%）/ 双生 · 共鸣（行动与 Boss 魂力 +8%） |
+| 万象传送阵 | 50 魂币 / 次、冷却 30 秒；区域有等级门槛（1–12 级），按星门传送 |
+| 可行走区域 | 32×22 可行走网格：水域、岩浆、云海、城墙外都走不过去（服务端 + 前端双重校验） |
+| 联机 | 同舰在线列表、位置同步、世界频道聊天、Boss 进度广播 |
+| 账号与恢复 | 登录令牌（防同名抢档）、localStorage 记住会话、刷新自动登录、断线指数退避自动重连 |
+| 体验 | 首次登录自动弹玩法说明（顶栏 `?` 可重看）、`prefers-reduced-motion`、键盘焦点环、aria 标注、favicon / OG 分享图 |
+| 资源 | 运行时地图为无损 WebP（约省 2/3 体积）；传送阵大图懒加载 |
+
+## 截图
+
+| 星斗大森林 · 泰坦巨猿 | 十区 Boss 图鉴 | 玩法说明 |
+|---|---|---|
+| ![游戏画面](docs/screenshots/game-forest.png) | ![Boss 图鉴](docs/screenshots/bosses.png) | ![玩法说明](docs/screenshots/help.png) |
+
+预览页：`/art/bosses.html`（十区 Boss 图鉴）、`/art/boss.html`（深渊圣君）、`/art/xuanyu.html`（蓝轩宇走路循环）。
+
+## 快速开始
 
 ```bash
 corepack enable
@@ -15,25 +43,72 @@ pnpm build:client      # esbuild 打包前端 → public/js/client/main.js
 pnpm dev               # wrangler dev，默认 http://127.0.0.1:8787
 ```
 
-打开 `/`，输入魂师名讳与武魂后进入斗罗世界。
+打开 `/` 即可游玩。本地数据落在 `.wrangler/state`，重启不丢。
+需要 Node 26（见 `.nvmrc`）与 pnpm 12（`packageManager`）。
 
-## 检查
+## 常用命令
 
-```bash
-pnpm typecheck   # Worker / 前端 / 测试 三套 tsconfig
-pnpm lint        # oxlint：any / 非空断言 / console / 前端跨界 import
-pnpm test        # 数值对账与结算回放单测
-pnpm check       # 上面三条串联
+| 命令 | 作用 |
+|---|---|
+| `pnpm dev` | 本地启动（wrangler dev） |
+| `pnpm build:client` | 打包前端 → `public/js/client/main.js` |
+| `pnpm typecheck` | Worker / 前端 / 测试三套 tsconfig 全量检查 |
+| `pnpm lint` | oxlint（any / 非空断言 / console / 前端跨界 import） |
+| `pnpm test` | 单测：数值对账、结算回放、Boss、等级门槛、武魂被动、走路/碰撞、资源存在性 |
+| `pnpm check` | typecheck + lint + test 一次跑完 |
+| `node test/e2e.mjs http://127.0.0.1:8787` | 端到端冒烟（需先 `pnpm dev`）：令牌 / 双客户端 roster+聊天+移动+Boss 广播 / 传送 / 错误令牌 / 重连 |
+| `pnpm deploy` | 部署到 Cloudflare（需先 `wrangler login` 或 API Token） |
+
+## 玩法速览
+
+1. 输入名讳、选武魂（三系被动不同）进入；
+2. 点地图空地走路：水域、岩浆、云海、城墙外会被挡住；同区魂师以像素小人显示；
+3. 右侧「行动」按钮触发各类行动：有冷却的按钮会置灰并倒数（如 `接取委托 · 45s`）；
+4. 魂力满级升级，每 10 级得一枚魂环；魂币用于传送与商铺淬炼；
+5. 「开启万象传送阵」选星门：50 魂币 / 次、冷却 30 秒，等级不足会被拦下；
+6. 十区各有一位世界 Boss：地图立绘 + 右侧血条，点「挑战…」出手，退潮后等待重生；
+7. 登录状态保存在本机浏览器：刷新自动登录，断线自动重连；换设备需原令牌（防抢档）。
+
+完整规则和数值以 `src/server/game-data.ts` 为唯一来源；逻辑在 `src/server/game.ts`。
+
+## 目录
+
 ```
-
-端到端：`pnpm dev` 后运行 `node test/e2e.mjs http://127.0.0.1:8787`。
+public/
+  index.html  styles.css  favicon.png  og-cover…(_headers / robots.txt)
+  map/        区域地图（*.webp 运行时；*.png 源图）与传送阵
+  art/        像素小人 / 十区 Boss / 预览页 / 图鉴 / 分享封面
+  js/         前端构建产物（gitignore，pnpm build:client 生成）
+src/
+  contract.ts  zod 唯一契约（协议 / 视图 / 记录 / 存档）
+  client/      main.ts（渲染交互）、walk.ts（朝向/碰撞纯逻辑）、guards.ts（入站校验）
+  server/      game-data.ts（唯一数值）、game.ts（纯逻辑）、view.ts、ship.ts（DO）、worker.ts、log.ts、map-walkable.ts（生成）
+test/          game.test.ts、walk.test.ts（单测）、e2e.mjs（跨进程冒烟）
+tools/         map/（史莱克城 / 可行走网格 / 天空标题补丁 / WebP）、art/（像素生成 / 品牌图）
+docs/          development.md、screenshots/
+plans/         各次改动的计划归档（见 plans/README.md）
+```
 
 ## 文档
 
-- 用户向：[README.md](README.md)（本文件）
-- 开发向：[docs/development.md](docs/development.md)
-- AI 约定：[CLAUDE.md](CLAUDE.md)
+- 开发说明：[docs/development.md](docs/development.md)（架构、协议、数据流、扩展步骤、排查）
+- 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
+- AI 约定（硬约束）：[CLAUDE.md](CLAUDE.md)
+- 计划归档：[plans/](plans/README.md)
+
+## 部署（Cloudflare Workers）
+
+- 仓库自带 `.github/workflows/ci.yml`（PR：typecheck / build / lint / test / wrangler dry-run）与
+  `deploy.yml`（push 到 `main` 自动 `wrangler deploy`）。
+- 需要在仓库 Secrets 配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；首次使用先
+  `pnpm exec wrangler login` 或设置 `CLOUDFLARE_API_TOKEN` 后 `pnpm deploy`。
+- `wrangler.toml`：`SHIPS` 绑定 `Ship` DO（SQLite）、`ASSETS` 绑定 `./public`；`public/_headers` 配置了
+  CSP 等安全响应头与静态缓存（本地 `wrangler dev` 下同样生效）。
+- 已用 `wrangler deploy --temporary` 的临时预览账号走通上传/部署（`--dry-run` 亦通过）；正式账号部署
+  仍需先配置账号与 Secrets。临时预览 URL 属临时账号，可能过期，请以 `wrangler deploy` 的输出为准。
 
 ## 说明
 
-非商业同人作品，原著《斗罗大陆IV 终极斗罗》版权归唐家三少及权利方。
+- 非商业同人作品；原著《斗罗大陆 IV 终极斗罗》版权归唐家三少及权利方。
+- 运行时数值只在 `src/server/game-data.ts`，不要在前端或 handler 写死。
+- `plans/` 中 2026-12-19 之前的计划为历史归档，其中的 `experiments/douluo-world` 路径已迁至仓库根目录。

@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -156,6 +156,15 @@ test('十区各有一个 Boss，深渊圣君数值未动', () => {
   assert.equal(BOSSES.abyss.rewardCrystals, 200);
 });
 
+test('命名：sky 区为「永恒之城」，史莱克城地标保留「天空之城」', () => {
+  const sky = REGIONS.find((region) => region.key === 'sky');
+  assert.equal(sky?.name, '永恒之城');
+  assert.ok(sky?.spots.includes('永恒之城'));
+  assert.equal(BOSSES.sky.title, '永恒之城 · 云海霸主');
+  const shrek = REGIONS.find((region) => region.key === 'shrek');
+  assert.ok(shrek?.spots.includes('天空之城'));
+});
+
 test('世界 Boss 惰性重生', () => {
   const boss = { ...makeBoss('abyss', 0), hp: 0, dead: true, respawnAt: 1_000 };
   assert.equal(settleBoss('abyss', boss, 999).dead, true);
@@ -254,6 +263,16 @@ test('数值表快照', () => {
   assert.equal(titleOf(1), '魂士');
   assert.equal(titleOf(91), '封号斗罗');
   assert.equal(titleOf(100), '神级');
+});
+
+test('区域与传送阵图片资源存在（运行时 webp）', () => {
+  const root = join(import.meta.dirname, '..', 'public');
+  for (const region of REGIONS) {
+    assert.ok(region.img.endsWith('.webp'), `${region.img} 应为 webp`);
+    assert.equal(existsSync(join(root, region.img.replace(/^\//, ''))), true, `缺少 ${region.img}`);
+  }
+  assert.ok(TELEPORT.hubImage.endsWith('.webp'));
+  assert.equal(existsSync(join(root, TELEPORT.hubImage.replace(/^\//, ''))), true, '缺少传送阵图');
 });
 
 test('src/server 中不允许出现定时器与 console', () => {
