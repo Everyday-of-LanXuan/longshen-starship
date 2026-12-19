@@ -1,99 +1,80 @@
-import type { PlayerRecord, RankView, Rng, RosterEntry, SelfState } from '../contract.ts';
-import { MAX_SPIRIT_RANK, MAX_SOUL_RANK, SOUL_RANKS, SPIRIT_RANKS } from './game-data.ts';
-import { discordOf, getBoneBonus, isAgitated, round1, soulRingsOf } from './game.ts';
+/**
+ * 视图层：把持久化记录组装成协议视图。
+ */
+import type {
+  BossRecord, BossState, PlayerRecord, RegionKey, RosterEntry, SelfState, SkillView, Soul, SoulPassive,
+} from '../contract.ts';
+import { cooldownsRemaining } from './game.ts';
+import {
+  BOSSES, BOSS_DAMAGE_BOARD_SIZE, BOSS_ENRAGE_RATIO, SKILLS, SOUL_PASSIVES, expNeed, heroOf, titleOf,
+} from './game-data.ts';
 
-function rankView(
-  rank: number,
-  exp: number,
-  table: readonly { name: string; need: number }[],
-  maxRank: number,
-): RankView {
-  const def = table[rank];
-  const isMax = rank >= maxRank;
-  const need = isMax ? 0 : (def?.need ?? 0);
-  const next = isMax ? '已至巅峰' : (table[rank + 1]?.name ?? '已至巅峰');
+export function selfState(record: PlayerRecord, now: number): SelfState {
   return {
-    rank,
-    name: def?.name ?? '—',
-    exp: Math.floor(exp),
-    need,
-    percent: isMax ? 100 : Math.min(100, Math.floor((exp / (need || 1)) * 100)),
-    max: isMax,
-    next,
+    name: record.name,
+    soul: record.soul,
+    hero: heroOf(record.soul),
+    level: record.level,
+    title: titleOf(record.level),
+    exp: Math.floor(record.exp),
+    need: expNeed(record.level),
+    rings: record.rings,
+    crystals: record.crystals,
+    region: record.region,
+    x: record.x,
+    y: record.y,
+    cultivating: record.cultivating,
+    cooldowns: cooldownsRemaining(record, now),
   };
 }
 
-/** 单个玩家的完整视图（原版 selfState）。 */
-export function selfState(
-  p: PlayerRecord,
-  now: number,
-  onlineCount: number,
-): SelfState {
-  const buffed = now < p.blood.buffUntil;
+export function rosterEntry(record: PlayerRecord, online: boolean): RosterEntry {
   return {
-    id: p.id,
-    name: p.name,
-    shipId: p.shipId,
-    bloodlineKey: p.bloodlineKey,
-    bloodlineLabel: p.bloodlineLabel,
-    soul: rankView(p.soul.rank, p.soul.exp, SOUL_RANKS, MAX_SOUL_RANK),
-    spirit: rankView(p.spirit.rank, p.spirit.exp, SPIRIT_RANKS, MAX_SPIRIT_RANK),
-    blood: {
-      gold: round1(p.blood.gold),
-      silver: round1(p.blood.silver),
-      discord: discordOf(p),
-      agitated: isAgitated(p, now),
-      agitationEndsAt: p.blood.agitationUntil,
-      resonance: buffed,
-      buffEndsAt: p.blood.buffUntil,
-      stableUntil: p.blood.stableUntil,
-    },
-    cultivating: p.cultivating,
-    boneBonus: getBoneBonus(p),
-    onlineCount,
-    rings: soulRingsOf(p.soul.rank),
-    inventory: p.inventory,
-    activeMission: p.activeMission
-      ? {
-          id: p.activeMission.id,
-          name: p.activeMission.name,
-          category: p.activeMission.category,
-          endsAt: p.activeMission.endsAt,
-          done: p.activeMission.done,
-          remainMs: Math.max(0, p.activeMission.endsAt - now),
-        }
-      : null,
-    stats: p.stats,
-    calmCooldownEndsAt: p.calmCooldownUntil,
-  };
-}
-
-/** 在线列表条目（原版 rosterOf）。 */
-export function rosterEntry(
-  p: PlayerRecord,
-  online: boolean,
-  now: number,
-): RosterEntry {
-  return {
-    id: p.id,
-    name: p.name,
-    bloodlineLabel: p.bloodlineLabel,
-    soulRank: SOUL_RANKS[p.soul.rank]?.name ?? '—',
-    spiritRank: SPIRIT_RANKS[p.spirit.rank]?.name ?? '—',
-    cultivating: p.cultivating,
-    agitated: isAgitated(p, now),
+    name: record.name,
+    hero: heroOf(record.soul),
+    level: record.level,
+    title: titleOf(record.level),
+    region: record.region,
+    x: record.x,
+    y: record.y,
     online,
   };
 }
 
-export function sortRoster(list: RosterEntry[]): RosterEntry[] {
-  return list.sort(
-    (a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'zh'),
-  );
+export function bossState(region: RegionKey, boss: BossRecord): BossState {
+  const spec = BOSSES[region];
+  const enraged = !boss.dead && boss.hp > 0 && boss.hp / boss.maxHp <= BOSS_ENRAGE_RATIO;
+  const damageBoard = Object.entries(boss.damage ?? {})
+    .map(([name, damage]) => ({ name, damage }))
+    .sort((a, b) => b.damage - a.damage)
+    .slice(0, BOSS_DAMAGE_BOARD_SIZE);
+  return {
+    region,
+    name: spec.name,
+    title: spec.title,
+    hp: boss.hp,
+    maxHp: boss.maxHp,
+    dead: boss.dead,
+    enraged,
+    damageBoard,
+    ...(boss.killer === undefined ? {} : { killer: boss.killer }),
+  };
 }
 
-/* ============================ 小工具 ============================ */
+/** 武魂被动的展示信息（不含倍率，倍率只在 game-data）。 */
+export function soulPassiveView(soul: Soul): SoulPassive {
+  const spec = SOUL_PASSIVES[soul];
+  return { label: spec.label, desc: spec.desc };
+}
 
-export function newId(rng: Rng, prefix: string): string {
-  return `${prefix}${Math.floor(rng() * 0x1_0000_0000).toString(36)}`;
+/** 当前本命魂师的两个魂技（展示信息；不含伤害数值）。 */
+export function skillViews(soul: Soul): SkillView[] {
+  return SKILLS[heroOf(soul)].map((spec) => ({
+    id: spec.id,
+    name: spec.name,
+    desc: spec.desc,
+    unlockLevel: spec.unlockLevel,
+    cost: spec.cost,
+    cooldownMs: spec.cooldownMs,
+  }));
 }

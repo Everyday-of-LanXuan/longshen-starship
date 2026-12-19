@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>十区世界 Boss · 像素图鉴</title>
+<style>
+  :root { --gold:#e8c87e; --ink:#070b13; --line:rgba(232,200,126,.22); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 18px 50px; color: #d5e2f2; font-family: "STSong", "SimSun", "Microsoft YaHei", serif;
+    background: radial-gradient(1100px 500px at 50% 0%, rgba(90, 26, 60, .26), transparent 70%), var(--ink); }
+  header { max-width: 1180px; margin: 0 auto 18px; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 4px; color: #ffb4bf; font-weight: 500; }
+  .sub { font-size: 12px; color: #b98a9a; letter-spacing: 1px; }
+  .grid { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .card { border: 1px solid var(--line); background: #0d1524; padding: 10px 8px 10px; text-align: center; }
+  .stage { height: 196px; display: flex; justify-content: center; align-items: flex-end; margin-top: 6px; }
+  .boss { width: 144px; height: 192px; image-rendering: pixelated; background-size: 576px 192px; background-repeat: no-repeat;
+    animation: boss-idle 0.72s steps(4) infinite; filter: drop-shadow(0 0 10px rgba(255, 100, 130, .35)); }
+  @keyframes boss-idle { from { background-position-x: 0; } to { background-position-x: -576px; } }
+  .nm { font-size: 14px; color: #ffd0d8; letter-spacing: 1px; margin-top: 6px; }
+  .ti { font-size: 10.5px; color: #b98a9a; margin-top: 2px; }
+  .ds { font-size: 11px; color: #8fa6c8; margin-top: 4px; line-height: 1.6; }
+  .links { max-width: 1180px; margin: 18px auto 0; font-size: 12px; color: #8fa6c8; }
+  .links a { color: #7fd8ff; }
+  @media (max-width: 980px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 600px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>十区世界 Boss · 像素图鉴</h1>
+  <div class="sub">每区一位 Boss · 72×96 像素 · 4 帧待机循环 · 地图落点与数值见 src/server/game-data.ts（BOSSES）与 src/client/main.ts（BOSS_SPOTS）</div>
+</header>
+<div class="grid">
+<div class="card"><div class="stage"><div class="boss boss-plain"></div></div><div class="nm">守擂斗罗·狂狮</div><div class="ti">武魂广场 · 擂台守关</div><div class="ds">金鬃狮王与铁拳擂台</div></div><div class="card"><div class="stage"><div class="boss boss-shrek"></div></div><div class="nm">海神投影</div><div class="ti">海神湖 · 学院试炼</div><div class="ds">海神湖上的碧波神影，手持三叉戟</div></div><div class="card"><div class="stage"><div class="boss boss-forest"></div></div><div class="nm">泰坦巨猿</div><div class="ti">星斗大森林 · 万兽之王</div><div class="ds">肩覆青苔的森林巨猿</div></div><div class="card"><div class="stage"><div class="boss boss-ice"></div></div><div class="nm">冰碧帝皇蝎</div><div class="ti">极北冰原 · 冰帝</div><div class="ds">冰晶尾刺与双螯的极北帝皇</div></div><div class="card"><div class="stage"><div class="boss boss-sky"></div></div><div class="nm">风雷翼王</div><div class="ti">永恒之城 · 云海霸主</div><div class="ds">垂天双翼与紫电雷光</div></div><div class="card"><div class="stage"><div class="boss boss-battle"></div></div><div class="nm">断剑战将</div><div class="ti">荒古战场 · 万年战魂</div><div class="ds">断剑残甲的幽影战魂</div></div><div class="card"><div class="stage"><div class="boss boss-swamp"></div></div><div class="nm">碧磷蛇皇</div><div class="ti">幽冥沼泽 · 毒沼之主</div><div class="ds">展兜吐信的碧磷毒皇</div></div><div class="card"><div class="stage"><div class="boss boss-volcano"></div></div><div class="nm">火龙王·赤王</div><div class="ti">落日火山 · 地火之王</div><div class="ds">赤鳞金瞳的火龙之王</div></div><div class="card"><div class="stage"><div class="boss boss-sea"></div></div><div class="nm">深海魔鲸王</div><div class="ti">海神海域 · 深海霸主</div><div class="ds">喷涌水柱的深海巨鲸</div></div><div class="card"><div class="stage"><div class="boss boss-abyss"></div></div><div class="nm">深渊圣君</div><div class="ti">深渊裂隙 · 世界 Boss</div><div class="ds">紫黑重甲的深渊之主（沿用原图）</div></div>
+</div>
+<div class="links">另见：<a href="boss.html">深渊圣君图鉴</a> · <a href="xuanyu.html">蓝轩宇像素小人预览</a> · <a href="bosses/abyss.png">深渊圣君精灵表</a></div>
+<style>.boss-plain { background-image: url("bosses/plain.png"); }
+.boss-shrek { background-image: url("bosses/shrek.png"); }
+.boss-forest { background-image: url("bosses/forest.png"); }
+.boss-ice { background-image: url("bosses/ice.png"); }
+.boss-sky { background-image: url("bosses/sky.png"); }
+.boss-battle { background-image: url("bosses/battle.png"); }
+.boss-swamp { background-image: url("bosses/swamp.png"); }
+.boss-volcano { background-image: url("bosses/volcano.png"); }
+.boss-sea { background-image: url("bosses/sea.png"); }
+.boss-abyss { background-image: url("bosses/abyss.png"); }</style>
+</body>
+</html>

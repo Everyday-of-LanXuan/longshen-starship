@@ -1,189 +1,201 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#050912">
-<title>龙神星舰 · 终极斗罗同人联机</title>
-<link rel="stylesheet" href="/styles.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>斗罗世界</title>
+  <meta name="description" content="斗罗世界：《终极斗罗》同人联机养成网页 Demo。十区星图、七怪本命魂师、魂技与魂环、十位世界 Boss、万象传送阵。" />
+  <meta name="theme-color" content="#070b13" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="斗罗世界" />
+  <meta property="og:description" content="《终极斗罗》同人联机养成网页 Demo：十区星图 / 七怪本命魂师 / 魂技与魂环 / 十位世界 Boss / 万象传送阵。" />
+  <meta property="og:image" content="/art/og-cover.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-
-<div class="space-bg" aria-hidden="true">
-  <div class="nebula nebula-a"></div>
-  <div class="nebula nebula-b"></div>
-  <div class="nebula nebula-c"></div>
-  <div class="starfield stars-far"></div>
-  <div class="starfield stars-near"></div>
-  <div class="shooting-star"></div>
-  <div class="grid-veil"></div>
-</div>
-
-<div class="topbar">
-  <header class="site-header">
-    <a class="brand" href="#" data-tab-link="cultivate" aria-label="返回海神湖修炼场">
-      <span class="brand-sigil"><i></i></span>
-      <span class="brand-text">
-        <strong>龙神星舰</strong>
-        <em>ULTIMATE DRAGON · FAN SHIP</em>
-      </span>
-    </a>
-    <div class="header-side">
-      <div class="ship-chip" id="ship-chip" hidden>
-        <span class="chip-label">星舰</span>
-        <b id="ship-id">—</b>
-        <span class="chip-divider"></span>
-        <span class="online"><i class="dot"></i><span id="online-count">0</span> 人在舰</span>
+  <section id="login" aria-label="斗罗世界 · 登录">
+    <canvas id="starfield" aria-hidden="true"></canvas>
+    <div class="login-grid" aria-hidden="true"></div>
+    <div class="login-scan" aria-hidden="true"></div>
+    <div class="login-shell">
+      <div class="login-hud">
+        <span class="hud-tag"><i></i>DOULUO WORLD // 魂师终端</span>
+        <span class="hud-mid">SYS-ID 01 · 星舰链路</span>
+        <span class="hud-link"><b></b>LINK STABLE</span>
       </div>
-      <div class="conn pending" id="conn"><i></i><span id="conn-text">连接中</span></div>
-    </div>
-  </header>
-
-  <nav class="tabs" id="tabs" role="tablist" aria-label="主功能导航">
-    <button class="tab active" data-tab="create" role="tab" aria-selected="true">创建角色</button>
-    <button class="tab" data-tab="cultivate" role="tab" aria-selected="false">海神湖修炼场</button>
-    <button class="tab" data-tab="missions" role="tab" aria-selected="false">传灵委托站</button>
-    <button class="tab" data-tab="archive" role="tab" aria-selected="false">魂师档案舱</button>
-    <button class="tab" data-tab="chat" role="tab" aria-selected="false">星舰通讯频道<span class="badge" id="chat-badge" hidden>0</span></button>
-  </nav>
-</div>
-
-<main class="stage">
-
-  <!-- ========== 创建角色 ========== -->
-  <section class="panel active" id="panel-create" role="tabpanel" aria-label="创建角色">
-    <div class="create-layout">
-      <div class="create-intro">
-        <p class="eyebrow">SEA GOD PAVILION · ENLISTMENT</p>
-        <h1>金龙与银龙，<br>在同一具身躯中苏醒。</h1>
-        <p class="lead">
-          史莱克海神阁的登舰序列已经开启。你将以蓝轩宇同舰魂师的身份，
-          在海神湖挂机修炼、在传灵塔承接委托、随星舰驶入龙马星系——
-          与输入相同星舰编号的伙伴，共享同一片深空。
-        </p>
-        <ul class="feature-list">
-          <li><span>01</span>双体系并行：魂力等级与精神力境界各自成长，互不混淆。</li>
-          <li><span>02</span>双脉相斥：金龙与银龙天然排斥，躁动时收益下降，可请同舰魂师安抚。</li>
-          <li><span>03</span>星舰房间：相同编号即同一空间，在线列表与通讯频道实时同步。</li>
-        </ul>
-        <p class="disclaimer">声明：本作品为《终极斗罗》同人创作，非官方。原著设定版权归原作者所有。</p>
-      </div>
-
-      <div class="create-side">
-        <form class="card create-card" id="join-form" autocomplete="off">
-          <h2>登舰登记</h2>
-          <p class="sub">武魂固定为「龙神」，初始魂灵「白秀秀（魔魂大白鲨）」随行。</p>
-
-          <label class="field">魂师名讳
-            <input type="text" id="join-name" maxlength="12" placeholder="例如：蓝轩宇" required>
-          </label>
-
-          <label class="field">星舰编号
-            <span class="input-row">
-              <input type="text" id="join-ship" maxlength="12" placeholder="例如：NOVA-0715" required>
-              <button type="button" class="btn ghost small" id="random-ship">随机</button>
-            </span>
-            <small>输入相同编号的魂师，会进入同一艘星舰空间。</small>
-          </label>
-
-          <fieldset class="blood-pick">
-            <legend>血脉倾向</legend>
-            <label>
-              <input type="radio" name="bloodline" value="balance" checked>
-              <span><b>均衡</b><small>金龙 50 · 银龙 50</small></span>
-            </label>
-            <label>
-              <input type="radio" name="bloodline" value="gold">
-              <span><b>金龙</b><small>金龙 58 · 银龙 42</small></span>
-            </label>
-            <label>
-              <input type="radio" name="bloodline" value="silver">
-              <span><b>银龙</b><small>金龙 42 · 银龙 58</small></span>
-            </label>
-          </fieldset>
-
-          <button class="btn primary wide" type="submit" id="join-btn">登 舰</button>
-          <p class="form-hint">数据仅保存在本局内存中，服务器重启后清空。</p>
-        </form>
-
-        <div class="card boarded-card" id="boarded-card" hidden>
-          <p class="eyebrow">ALREADY ABOARD</p>
-          <h3>你已在星舰之上</h3>
-          <p id="boarded-text"></p>
-          <div class="row">
-            <button class="btn primary" type="button" data-tab-link="cultivate">前往修炼场</button>
-            <button class="btn ghost" type="button" id="leave-btn">离舰重登</button>
+      <div class="login-body">
+        <div class="login-hero">
+          <div class="emblem" aria-hidden="true">
+            <div class="emblem-ring ring-a"></div>
+            <div class="emblem-ring ring-b"></div>
+            <div class="emblem-ring ring-c"></div>
+            <div class="emblem-core">魂</div>
+            <span class="emblem-pip pip-a"></span>
+            <span class="emblem-pip pip-b"></span>
           </div>
+          <p class="brand-kicker">STARSHIP ONLINE // 星舰已接入</p>
+          <h1>斗罗世界</h1>
+          <p class="brand-sub">十区星图已展开，魂环与龙魂在此交汇</p>
+          <ul class="brand-points">
+            <li><b>01</b><span>十区星图 · 逐格寻路</span></li>
+            <li><b>02</b><span>七怪本命 · 魂技与魂环</span></li>
+            <li><b>03</b><span>世界 Boss · 全舰协作</span></li>
+          </ul>
+          <p class="brand-meta">DEEP SPACE LINK<i></i>斗罗历 · 星舰 01</p>
+        </div>
+        <div class="login-panel">
+          <div class="panel-head">
+            <span class="panel-idx">/ ACCESS 01</span>
+            <h2>魂师登录</h2>
+            <span class="panel-state">AUTH</span>
+          </div>
+          <label for="account">账号</label>
+          <input id="account" maxlength="10" autocomplete="username" spellcheck="false" placeholder="输入账号（1–10 位）" />
+          <label for="password">密码</label>
+          <div class="pass-row">
+            <input id="password" type="password" maxlength="32" autocomplete="current-password" placeholder="输入密码（6–32 位）" />
+            <button type="button" id="eyebtn" aria-label="显示密码" aria-pressed="false" title="显示 / 隐藏密码">◉</button>
+          </div>
+          <div class="hero-head">
+            <label id="herolabel">本命魂师</label>
+            <span class="hero-note">首次登录时绑定 · 已有账号以存档为准</span>
+          </div>
+          <div class="heroes" id="heroes" role="group" aria-labelledby="herolabel"></div>
+          <p class="soulhint" id="soulhint"></p>
+          <button type="button" id="enter">登 录 星 舰</button>
+          <p class="tip" id="tip"></p>
+          <p class="foot">首次使用该账号会自动创建账号并绑定所选本命魂师 · 非商业同人作品 · 原著《斗罗大陆IV 终极斗罗》© 唐家三少</p>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- ========== 海神湖修炼场 ========== -->
-  <section class="panel" id="panel-cultivate" role="tabpanel" aria-label="海神湖修炼场">
-    <div class="panel-head">
-      <div>
-        <p class="eyebrow">SHREK ACADEMY · SEA GOD LAKE</p>
-        <h2>海神湖修炼场</h2>
+      <div class="login-status">
+        <span>ENCRYPTION · PBKDF2-SHA256</span>
+        <span class="status-bar"><i></i></span>
+        <span>DOULUO WORLD · v1.0</span>
       </div>
-      <p class="head-note">史莱克海神阁 · 海神湖</p>
-    </div>
-    <div id="cultivate-body">
-      <div class="lock"><b>尚未登舰</b>先在「创建角色」登记，才能进入海神湖。</div>
     </div>
   </section>
 
-  <!-- ========== 传灵委托站 ========== -->
-  <section class="panel" id="panel-missions" role="tabpanel" aria-label="传灵委托站">
-    <div class="panel-head">
-      <div>
-        <p class="eyebrow">SPIRIT TRANSFER TOWER · COMMISSIONS</p>
-        <h2>传灵委托站</h2>
+  <div id="app" hidden>
+    <header>
+      <span class="brand">龙神星舰</span>
+      <span class="badge">斗罗世界 · 01 服</span>
+      <span class="who">
+        <img class="hportrait" id="hportrait" src="/art/xuanyu-portrait.png" alt="" />
+        <span class="nm" id="hname">—</span>
+        <span class="lv" id="hlv">魂士 1 级</span>
+        <span class="expwrap"><span id="hexp">0 / 0</span><i id="hbar"></i></span>
+      </span>
+      <span class="stat">魂币 <b id="crystals">0</b></span>
+      <span class="stat">魂环 <b id="rings">0</b></span>
+      <span class="soulpassive" id="soulpassive" title=""></span>
+      <span class="spacer"></span>
+      <button type="button" class="helpbtn" id="helpbtn" aria-label="玩法说明" title="玩法说明">?</button>
+    </header>
+
+    <main>
+      <section id="stage">
+        <img id="zoneimg" alt="区域地形" />
+        <div class="vignette"></div>
+        <div id="markers"></div>
+        <div id="zonelabel">武魂平原<small>斗罗城 · 主城</small></div>
+      </section>
+
+      <aside>
+        <section class="sect">
+          <h3>区域</h3>
+          <p class="desc" id="rdesc">—</p>
+          <div class="spots" id="rspots"></div>
+          <div id="bossbar" hidden>
+            <div class="bosshead">
+              <div class="bossart" aria-hidden="true"><div class="boss-sprite" id="bosssprite"></div></div>
+              <div class="bossinfo">
+                <b id="bossname">深渊圣君</b>
+                <small id="bosssub">深渊裂隙 · 世界 Boss</small>
+                <em id="bossstate">降临中</em>
+              </div>
+            </div>
+            <div class="lab"><span id="bosshplabel">世界 Boss HP</span><span id="bosshp">100%</span></div>
+            <div class="bar"><i id="bossfill"></i></div>
+            <div class="bossboard" id="bossboard" hidden aria-live="polite"></div>
+          </div>
+        </section>
+        <section class="sect">
+          <h3>行动</h3>
+          <div class="acts" id="acts"></div>
+        </section>
+        <section class="sect" id="skillsect" hidden>
+          <h3>魂技</h3>
+          <div class="skills" id="skills"></div>
+          <p class="skillhint">魂技只在当前区域的世界 Boss 战里施放：消耗魂力（exp）、各自冷却；10 级解锁第二魂技。</p>
+        </section>
+        <section class="sect"><h3>同区魂师</h3></section>
+        <div id="onlineList"></div>
+        <section class="sect"><h3>世界频道</h3></section>
+        <div id="chatlog"></div>
+        <div class="chatbox">
+          <input id="chatinput" maxlength="120" aria-label="世界频道消息" placeholder="说点什么…" />
+          <button type="button" id="send">发送</button>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <span>万象传送阵 · 50 魂币 / 次 · 冷却 30 秒</span>
+      <span>斗罗世界 · 十区地形 · <a href="/art/shrek-seven.html" target="_blank" rel="noopener">史莱克七怪图鉴</a></span>
+    </footer>
+  </div>
+
+  <div id="hub" role="dialog" aria-modal="true" aria-label="万象传送阵">
+    <div class="frame">
+      <button type="button" class="close" id="hubclose" aria-label="关闭">关闭 ✕</button>
+      <img id="hubimg" alt="万象传送阵" loading="lazy" decoding="async" />
+      <div id="hots"></div>
+    </div>
+  </div>
+
+  <div id="toast" aria-live="polite"></div>
+
+  <div id="help" role="dialog" aria-modal="true" aria-labelledby="helptitle" hidden>
+    <div class="modal-frame">
+      <button type="button" class="modal-close" id="helpclose" aria-label="关闭玩法说明">关闭 ✕</button>
+      <h2 id="helptitle">斗罗世界 · 玩法说明</h2>
+      <div class="helpgrid">
+        <section>
+          <h4>怎么玩</h4>
+          <p>输入账号与密码（首次使用自动注册），选一位本命魂师（史莱克七怪：形象、被动与魂技各不相同）后登录。点地图空地会沿可行走格逐格寻路走过去——水域、岩浆与云海过不去；同区魂师以各自像素小人显示。</p>
+        </section>
+        <section>
+          <h4>行动与冷却</h4>
+          <p>右侧「行动」按钮触发修炼、委托、猎杀、探索等行动；有冷却的行动按钮会置灰并显示剩余秒数。魂力攒满升级，每 10 级凝聚一枚魂环；魂币用于传送阵与商铺淬炼。</p>
+        </section>
+        <section>
+          <h4>万象传送阵</h4>
+          <p>点「开启万象传送阵」→ 选一座星门：50 魂币 / 次、冷却 30 秒。区域有等级门槛（区域标签上写着「N 级起」），等级不足会被拦下。</p>
+        </section>
+        <section>
+          <h4>世界 Boss</h4>
+          <p>十区各有一位 Boss，地图上有立绘、右侧有血条。点「挑战…」普攻，或施放魂技；Boss 血量 ≤ 50% 进入狂暴（玩家伤害 +20%）。右侧有本轮伤害榜，最后一击有额外奖励；击败后全舰播报并等待重生。</p>
+        </section>
+        <section>
+          <h4>魂技</h4>
+          <p>每位本命魂师有两个代表魂技（1 级 / 10 级解锁）。施放消耗魂力（exp）并进入各自冷却；魂技只在当前区域的世界 Boss 战里可用，伤害同样吃被动与狂暴倍率。旧存档的金纹 / 银纹 / 双生被动继续有效（形象为蓝轩宇）。</p>
+        </section>
+        <section>
+          <h4>武魂被动</h4>
+          <p>蓝轩宇·龙神血脉、白秀秀·冰潮、蓝梦琴·冰雪、钱磊·召唤金钱、刘锋·疾风、原恩辉辉·精灵亲和、唐雨格·五行轮转。登录后顶栏会显示当前被动，鼠标悬停可看完整说明。</p>
+        </section>
+        <section>
+          <h4>断线与恢复</h4>
+          <p>首次使用某账号会自动注册（密码经 PBKDF2 加盐哈希保存），之后在不同设备也可用「账号 + 密码」登录。登录令牌存在这台浏览器里：刷新自动回到原角色，断线自动重连；清除站点数据后，用账号密码重新登录即可。旧式令牌存档仍走原设备自动登录。</p>
+        </section>
       </div>
-      <p class="head-note">传灵塔 · 史莱克学院 · 龙马星系</p>
+      <p class="helpfoot">想重看这份说明，点右上角的 <b>?</b> 即可。 · <a href="/art/shrek-seven.html" target="_blank" rel="noopener">史莱克七怪像素图鉴 / 原著魂技 →</a></p>
     </div>
-    <div id="missions-body">
-      <div class="lock"><b>尚未登舰</b>登舰后即可承接史莱克学院、传灵塔与龙马星系的委托。</div>
-    </div>
-  </section>
+  </div>
 
-  <!-- ========== 魂师档案舱 ========== -->
-  <section class="panel" id="panel-archive" role="tabpanel" aria-label="魂师档案舱">
-    <div class="panel-head">
-      <div>
-        <p class="eyebrow">SOUL MASTER ARCHIVE · INNER COURT</p>
-        <h2>魂师档案舱</h2>
-      </div>
-      <p class="head-note">史莱克内院 · 身份与随身物</p>
-    </div>
-    <div id="archive-body">
-      <div class="lock"><b>尚未登舰</b>登舰后这里会记录你的武魂、魂环、血脉与魂灵。</div>
-    </div>
-  </section>
-
-  <!-- ========== 星舰通讯频道 ========== -->
-  <section class="panel" id="panel-chat" role="tabpanel" aria-label="星舰通讯频道">
-    <div class="panel-head">
-      <div>
-        <p class="eyebrow">STARSHIP CHANNEL · OPEN FREQUENCY</p>
-        <h2>星舰通讯频道</h2>
-      </div>
-      <p class="head-note">同一星舰编号 · 实时通讯</p>
-    </div>
-    <div id="chat-body">
-      <div class="lock"><b>尚未登舰</b>输入星舰编号登舰后，才能接入通讯频道。</div>
-    </div>
-  </section>
-
-</main>
-
-<footer class="site-footer">
-  <span>终极斗罗 · 龙神星舰 ｜ 同人联机养成 Demo（非官方）</span>
-  <span>Node.js · Express · WebSocket · 数据仅存内存</span>
-</footer>
-
-<div id="toasts" aria-live="polite"></div>
-
-<script type="module" src="/js/client/main.js"></script>
+  <script type="module" src="/js/client/main.js"></script>
 </body>
 </html>

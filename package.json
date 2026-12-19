@@ -1,8 +1,8 @@
 {
   "name": "longshen-starship",
-  "version": "2.1.0",
+  "version": "2.3.0",
   "private": true,
-  "description": "《终极斗罗》同人联机养成网页 Demo（非官方）· Cloudflare Workers 版",
+  "description": "《终极斗罗》同人联机养成网页 Demo（非官方）· 斗罗世界十区地图与万象传送阵",
   "type": "module",
   "main": "src/server/worker.ts",
   "packageManager": "pnpm@12.21.0",
@@ -14,8 +14,8 @@
     "deploy": "wrangler deploy",
     "build:client": "node scripts/build-client.mjs",
     "test": "node --test test/",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc -p tsconfig.client.json --noEmit",
-    "lint": "oxlint src scripts test",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc -p tsconfig.client.json --noEmit && tsc -p tools/tsconfig.json",
+    "lint": "oxlint src scripts test tools",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {
@@ -24,9 +24,12 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",
+    "@napi-rs/canvas": "^1.2.1",
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
+    "gifenc": "^1.0.3",
     "oxlint": "^1.97.0",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "wrangler": "^4.171.1"
   }

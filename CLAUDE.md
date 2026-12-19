@@ -51,7 +51,7 @@
    `isolatedModules` 在 **Worker / 前端 / 测试** 三份配置里全部开启，不得局部关闭。
    - 按运行时隔离 `types` 数组（Workers / DOM / Node），不要靠 `skipLibCheck` 掩盖冲突；
      `skipLibCheck` 不得在配置里出现。
-   - 校验命令：`pnpm typecheck`（三条 tsc 串联）。新增 tsconfig 时把它加进这个脚本。
+   - 校验命令：`pnpm typecheck`（Worker / 前端 / 测试 / tools 四套 tsconfig 串联）。新增 tsconfig 时把它加进这个脚本；`tools/tsconfig.json` 关闭了 `noUncheckedIndexedAccess`（坐标数组索引过多）。
 2. **所有跨边界结构必须是 zod。** 配置、消息、协议、视图、存档全在 `src/contract.ts`，
    类型一律 `z.infer` 派生。禁止手写与 schema 平行的类型；`interface` 只用于纯内部、不出边界的形状。
 3. **边界必须校验，内部不重复校验。**
@@ -108,6 +108,7 @@
 - **必须 Node 26**（`.nvmrc` 锁 `v26.14.0`）。Node 24 跑不了 `.ts` 单测。
 - 包管理器只用 **pnpm**：`pnpm add` / `pnpm install` / `pnpm run` / `pnpm dlx`。
   **禁止 `npm install` / `yarn` / `bun install`**；仓库只允许 `pnpm-lock.yaml` 一份锁文件。
+- **禁止引入 Python 依赖**：素材/地图生成脚本全部用 Node + TypeScript（`tools/**/*.ts`，依赖 `sharp` / `@napi-rs/canvas` / `gifenc`），`tools/tsconfig.json` 已接入 `pnpm typecheck`。
 - 三套 tsconfig 必须分开：Worker（workers-types）/ 前端（DOM）/ 测试（Node）。
 - 前端用 **esbuild** 打包 `src/client/main.ts`（含 zod 契约）→ `public/js/client/main.js`。
   `public/js/` 不入库。
@@ -115,9 +116,9 @@
 ### 提交前（缺一不可）
 
 ```bash
-pnpm typecheck   # Worker + 前端 + 测试 三套 tsconfig
+pnpm typecheck   # Worker + 前端 + 测试 + tools 四套 tsconfig
 pnpm lint        # oxlint：any / 非空断言 / console / 前端跨界 import
-pnpm test        # 9 项数值对账
+pnpm test        # 数值对账、结算回放与走路/碰撞等单测
 ```
 
 或直接 `pnpm check`（上面三条串联）。改动前端时另跑 `pnpm build:client`。
@@ -154,6 +155,7 @@ pnpm test        # 9 项数值对账
 - 用户向：`README.md`
 - 贡献与协作：`CONTRIBUTING.md`（人类开发者入口）
 - 开发向：`docs/development.md`（架构、协议、扩展步骤、排查）
+- 架构图：`docs/architecture.html`（架构与流程图，可直接导出 PNG/PDF）
 - 计划归档：`plans/<feat|fix|refactor>/<branch>/NN-<时间>-<简述>.md`
 
 改动了架构、协议、命令或约束时，同步更新对应的 `.md`，不要只改代码。

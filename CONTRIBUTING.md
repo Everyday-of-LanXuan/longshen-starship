@@ -24,9 +24,9 @@ pnpm dev            # http://127.0.0.1:8787
 ## 2. 提交前必须全绿
 
 ```bash
-pnpm typecheck   # Worker / 前端 / 测试 三套 tsconfig，strict + 全部严格项
-pnpm lint        # oxlint
-pnpm test        # 9 项数值对账
+pnpm typecheck   # Worker / 前端 / 测试 / 工具（tools）四套 tsconfig，strict + 全部严格项
+pnpm lint        # oxlint（src scripts test tools）
+pnpm test        # 37 项单测：数值对账、结算回放、Boss、寻路/碰撞、密码哈希
 ```
 
 也可以一条命令：`pnpm check`。CI 会依次跑 typecheck → build:client → test → lint →
@@ -88,14 +88,17 @@ pnpm test        # 9 项数值对账
 | 日志 | `src/server/log.ts` | LogTape 配置 |
 | 状态宿主 | `src/server/ship.ts` | 读 → settle → 纯函数 → 写 → 广播 |
 | 入口 | `src/server/worker.ts` | 路由与日志初始化 |
+| 入口 | `src/server/worker.ts` | 路由（/ws、/api/*、Assets）+ 日志初始化 |
+| 全局计数 | `src/server/registry.ts` | Registry DO：/api/healthz 在线计数 |
 | 前端 | `src/client/*.ts` | 渲染、交互、入站校验 |
+| 工具 | `tools/**/*.ts` | 素材/地图生成脚本（Node + TS，依赖 sharp / @napi-rs/canvas / gifenc） |
 
 不改数值、不加定时推送、不绕过 `Ship.enqueue()`、不把玩家状态放实例字段——详见
 [CLAUDE.md 的铁律](CLAUDE.md#铁律违反即回滚)。
 
 ## 6. 测试
 
-- 单测：`test/game.test.ts`（`node --test`，Node 原生类型剥离，零额外依赖）。
+- 单测：`test/game.test.ts`、`test/walk.test.ts`、`test/auth.test.ts`（`pnpm test`，Node 原生类型剥离，零额外依赖）。
   纯逻辑必须注入 `now` / `rng`；**禁止用 `sleep` 推进状态**，用固定种子与显式时间点。
 - 端到端：另开 `pnpm dev`，再跑 `node test/e2e.mjs http://127.0.0.1:8787`。
 - 修 bug 先写会失败的测试，再改实现；新增玩法先加对账测试。
@@ -117,6 +120,7 @@ pnpm test        # 9 项数值对账
 
 - `README.md`（用户向命令与玩法说明）
 - `docs/development.md`（架构、协议、扩展步骤、排查）
+- `docs/architecture.html`（架构与流程图；改了分层/请求分流/协议时同步）
 - `CLAUDE.md` / 本文件（规则本身）
 
 只改代码不改文档的 PR 会被要求补文档。

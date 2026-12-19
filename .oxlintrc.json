@@ -28,7 +28,7 @@
   },
   "overrides": [
     {
-      "files": ["test/**", "scripts/**"],
+      "files": ["test/**", "scripts/**", "tools/**"],
       "rules": {
         "no-console": "off"
       }
