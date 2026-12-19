@@ -354,7 +354,14 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       break;
     case 'error':
       toast(message.text, 'danger');
-      if (message.code === 'BAD_TOKEN' || message.code === 'NAME_TAKEN' || message.code === 'BAD_CREDENTIALS') {
+      if (message.code === 'RATE_LIMITED' && !state.self) {
+        // 登录节流：只停当前重试、不清本地凭据，稍后可再试
+        reconnectStopped = true;
+        state.socket?.close();
+        state.socket = undefined;
+        ($('enter') as HTMLButtonElement).disabled = false;
+        $('tip').textContent = message.text;
+      } else if (message.code === 'BAD_TOKEN' || message.code === 'NAME_TAKEN' || message.code === 'BAD_CREDENTIALS') {
         // 登录被拒：停掉自动重连、清掉失效凭据，回到登录界面
         reconnectStopped = true;
         if (reconnectTimer !== undefined) {

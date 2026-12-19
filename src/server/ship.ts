@@ -9,7 +9,7 @@ import type {
 } from '../contract.ts';
 import {
   BossRecordSchema, ChatEntrySchema, ClientMessageSchema, ConnectionSchema,
-  PlayerRecordSchema, RegionKeySchema,
+  LoginThrottleSchema, PlayerRecordSchema, RegionKeySchema,
 } from '../contract.ts';
 import { appLogger } from './log.ts';
 import { hashPassword, verifyPassword } from './auth.ts';
@@ -107,6 +107,11 @@ export class Ship implements DurableObject {
 
   async webSocketMessage(socket: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
+    // 边界：过大的帧直接丢弃（防止一次消息撑爆 DO 内存 / 解析耗时）
+    if (text.length > LIMITS.maxMessageBytes) {
+      this.logger.warn('丢弃超大消息 {len} 字节', { len: text.length });
+      return;
+    }
     await this.enqueue(() => this.onMessage(socket, text));
   }
 
@@ -193,6 +198,28 @@ export class Ship implements DurableObject {
         this.logger.warn('广播失败: {error}', { error });
       }
     }
+  }
+
+  private throttleOf(socket: WebSocket): { windowStart: number; failures: number } {
+    const parsed = LoginThrottleSchema.safeParse(socket.deserializeAttachment());
+    return parsed.success ? parsed.data : { windowStart: 0, failures: 0 };
+  }
+
+  /** 登录失败节流：每连接每分钟最多 N 次失败，超过后直接拒绝。 */
+  private loginBlocked(socket: WebSocket, now: number): boolean {
+    const throttle = this.throttleOf(socket);
+    if (now - throttle.windowStart >= 60_000) return false;
+    return throttle.failures >= LIMITS.loginAttemptsPerMinute;
+  }
+
+  private recordLoginFailure(socket: WebSocket, now: number): void {
+    const throttle = this.throttleOf(socket);
+    const fresh = now - throttle.windowStart >= 60_000;
+    const next = {
+      windowStart: fresh ? now : throttle.windowStart,
+      failures: fresh ? 1 : throttle.failures + 1,
+    };
+    socket.serializeAttachment(next);
   }
 
   private connectionOf(socket: WebSocket): Connection | undefined {
@@ -357,6 +384,9 @@ export class Ship implements DurableObject {
     token?: string,
     password?: string,
   ) {
+    if (this.loginBlocked(socket, now)) {
+      return this.error(socket, 'RATE_LIMITED', '登录尝试过于频繁，请稍后再试。');
+    }
     const name = clampName(rawName);
     if (!name) return this.error(socket, 'BAD_INPUT', '请输入账号。');
     if (this.onlineNames().has(name)) return this.error(socket, 'NAME_TAKEN', '该账号已在线，请稍后再试。');
@@ -377,6 +407,7 @@ export class Ship implements DurableObject {
       if (passwordSalt === undefined || passwordHash === undefined) {
         // 旧式令牌存档：只能由原设备（携带令牌）自动登录，不能仅凭账号名接管。
         if (existing.token === undefined || existing.token !== token) {
+          this.recordLoginFailure(socket, now);
           return this.error(
             socket,
             'BAD_TOKEN',
@@ -386,13 +417,18 @@ export class Ship implements DurableObject {
         record = existing;
       } else if (password !== undefined) {
         const ok = await verifyPassword(password, passwordSalt, passwordHash);
-        if (!ok) return this.error(socket, 'BAD_CREDENTIALS', '账号或密码不正确。');
+        if (!ok) {
+          this.recordLoginFailure(socket, now);
+          return this.error(socket, 'BAD_CREDENTIALS', '账号或密码不正确。');
+        }
         record = existing;
       } else if (existing.token !== undefined && existing.token === token) {
         record = existing;
       } else if (token !== undefined) {
+        this.recordLoginFailure(socket, now);
         return this.error(socket, 'BAD_TOKEN', '登录令牌已失效，请使用账号密码登录。');
       } else {
+        this.recordLoginFailure(socket, now);
         return this.error(socket, 'BAD_CREDENTIALS', '请输入密码登录。');
       }
     } else {

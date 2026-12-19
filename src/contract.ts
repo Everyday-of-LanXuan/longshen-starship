@@ -75,7 +75,7 @@ export type ActionKey = z.infer<typeof ActionKeySchema>;
 export const ErrorCodeSchema = z.enum([
   'BAD_INPUT', 'NOT_LOGGED_IN', 'NAME_TAKEN', 'CHAT_TOO_FAST', 'COOLDOWN',
   'NO_CRYSTALS', 'REGION_LOCKED', 'NEED_LEVEL', 'NOT_HERE', 'ALREADY_DONE', 'BAD_TOKEN',
-  'SKILL_LOCKED', 'NO_SOUL_POWER', 'BAD_CREDENTIALS',
+  'SKILL_LOCKED', 'NO_SOUL_POWER', 'BAD_CREDENTIALS', 'RATE_LIMITED',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
@@ -139,6 +139,13 @@ export const ConnectionSchema = z.object({
   lastChatAt: z.number(),
 });
 export type Connection = z.infer<typeof ConnectionSchema>;
+
+/** 未登录连接的登录失败节流状态（存 WebSocket attachment，跨休眠保留）。 */
+export const LoginThrottleSchema = z.object({
+  windowStart: z.number(),
+  failures: z.number().int().nonnegative(),
+});
+export type LoginThrottle = z.infer<typeof LoginThrottleSchema>;
 
 /* ------------------------------ 视图 ------------------------------ */
 
