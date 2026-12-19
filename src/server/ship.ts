@@ -5,7 +5,7 @@
  * - 身份只存 WebSocket attachment，实例字段在休眠唤醒后会重置。
  */
 import type {
-  ActionKey, BossRecord, ChatEntry, ErrorCode, PlayerRecord, RegionKey, ServerMessage, SkillId,
+  ActionKey, BossRecord, ChatEntry, Connection, ErrorCode, PlayerRecord, RegionKey, ServerMessage, SkillId,
 } from '../contract.ts';
 import {
   BossRecordSchema, ChatEntrySchema, ClientMessageSchema, ConnectionSchema,
@@ -32,8 +32,6 @@ export function sanitizeShipId(raw: string): string {
 
 export type ShipEnv = Record<string, never>;
 
-type Session = { name: string; socket: WebSocket };
-
 const PLAYER_PREFIX = 'player:';
 const CHAT_KEY = 'chat';
 const BOSS_KEY = 'boss';
@@ -41,7 +39,6 @@ const BOSS_KEY = 'boss';
 export class Ship implements DurableObject {
   private readonly state: DurableObjectState;
   private readonly logger = appLogger('ship');
-  private readonly sessions = new Map<string, Session>();
   private queue: Promise<void> = Promise.resolve();
 
   constructor(state: DurableObjectState, _env: ShipEnv) {
@@ -55,32 +52,77 @@ export class Ship implements DurableObject {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    server.accept();
-    this.attach(server);
+    // 休眠 API：DO 休眠唤醒后连接仍在，且不按连接时长计费
+    this.state.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /* ============================ 休眠 WebSocket 回调 ============================ */
+
+  async webSocketMessage(socket: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
+    await this.enqueue(() => this.onMessage(socket, text));
+  }
+
+  async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
+    if (code !== 1006) {
+      try {
+        socket.close(code, reason);
+      } catch {
+        /* 对端已关闭 */
+      }
+    }
+    await this.enqueue(() => this.onClose(socket));
+  }
+
+  async webSocketError(socket: WebSocket): Promise<void> {
+    try {
+      socket.close(1011, 'connection error');
+    } catch {
+      /* 忽略 */
+    }
+    await this.enqueue(() => this.onClose(socket));
+  }
+
   /** 串行队列：await storage 会让出执行，绕过队列会产生丢更新。 */
-  private enqueue(task: () => Promise<void>): void {
-    this.queue = this.queue.then(task).catch((error: unknown) => {
+  private async enqueue(task: () => Promise<void>): Promise<void> {
+    const run = this.queue.then(task, task).catch((error: unknown) => {
       this.logger.error('handler 失败: {error}', { error });
     });
+    this.queue = run;
+    await run;
   }
 
-  private attach(socket: WebSocket): void {
-    socket.addEventListener('message', (event) => {
-      const raw = typeof event.data === 'string' ? event.data : '';
-      this.enqueue(() => this.onMessage(socket, raw));
-    });
-    socket.addEventListener('close', () => {
-      this.enqueue(() => this.onClose(socket));
-    });
-    socket.addEventListener('error', () => {
-      this.enqueue(() => this.onClose(socket));
-    });
+  /** 在线连接：遍历 DO 的 WebSocket 列表（休眠唤醒后仍然有效），身份读 attachment。 */
+  private online(): { socket: WebSocket; connection: Connection }[] {
+    const result: { socket: WebSocket; connection: Connection }[] = [];
+    for (const socket of this.state.getWebSockets()) {
+      const connection = this.connectionOf(socket);
+      if (connection) result.push({ socket, connection });
+    }
+    return result;
   }
 
-  private connectionOf(socket: WebSocket): { name: string; lastChatAt: number } | undefined {
+  private onlineNames(exclude?: WebSocket): Set<string> {
+    const names = new Set<string>();
+    for (const { socket, connection } of this.online()) {
+      if (socket !== exclude) names.add(connection.name);
+    }
+    return names;
+  }
+
+  private broadcast(message: ServerMessage): void {
+    const text = JSON.stringify(message);
+    for (const { socket } of this.online()) {
+      try {
+        socket.send(text);
+      } catch (error) {
+        this.logger.warn('广播失败: {error}', { error });
+      }
+    }
+  }
+
+  private connectionOf(socket: WebSocket): Connection | undefined {
     const parsed = ConnectionSchema.safeParse(socket.deserializeAttachment());
     return parsed.success ? parsed.data : undefined;
   }
@@ -151,17 +193,14 @@ export class Ship implements DurableObject {
     history.push(entry);
     while (history.length > LIMITS.chatHistory) history.shift();
     await this.state.storage.put(CHAT_KEY, history);
-    for (const session of this.sessions.values()) {
-      this.send(session.socket, { type: 'chat', entry });
-    }
+    this.broadcast({ type: 'chat', entry });
   }
 
   private async broadcastRoster(): Promise<void> {
     const records = await this.loadAll();
-    const roster = records.map((record) => rosterEntry(record, this.sessions.has(record.name)));
-    for (const session of this.sessions.values()) {
-      this.send(session.socket, { type: 'roster', roster });
-    }
+    const names = this.onlineNames();
+    const roster = records.map((record) => rosterEntry(record, names.has(record.name)));
+    this.broadcast({ type: 'roster', roster });
   }
 
   private async onMessage(socket: WebSocket, raw: string): Promise<void> {
@@ -214,7 +253,7 @@ export class Ship implements DurableObject {
   ) {
     const name = clampName(rawName);
     if (!name) return this.error(socket, 'BAD_INPUT', '请输入账号。');
-    if (this.sessions.has(name)) return this.error(socket, 'NAME_TAKEN', '该账号已在线，请稍后再试。');
+    if (this.onlineNames().has(name)) return this.error(socket, 'NAME_TAKEN', '该账号已在线，请稍后再试。');
 
     const existing = await this.loadRecord(name);
     let record: PlayerRecord;
@@ -266,8 +305,7 @@ export class Ship implements DurableObject {
     record = { ...record, token: sessionToken, lastSeenAt: now };
 
     await this.saveRecord(record);
-    socket.serializeAttachment({ name, lastChatAt: 0 });
-    this.sessions.set(name, { name, socket });
+    socket.serializeAttachment({ name, lastChatAt: 0 } satisfies Connection);
 
     const loaded = await Promise.all(
       REGIONS.map(async (region) => ({ region, ...(await this.loadBoss(region.key, now)) })),
@@ -275,7 +313,8 @@ export class Ship implements DurableObject {
     const bosses = loaded.map(({ region, boss }) => bossState(region.key, boss));
     const chat = await this.loadChat();
     const records = await this.loadAll();
-    const roster = records.map((entry) => rosterEntry(entry, this.sessions.has(entry.name)));
+    const names = this.onlineNames();
+    const roster = records.map((entry) => rosterEntry(entry, names.has(entry.name)));
 
     this.send(socket, {
       type: 'welcome',
@@ -328,9 +367,7 @@ export class Ship implements DurableObject {
     while (history.length > LIMITS.chatHistory) history.shift();
     await this.state.storage.put(CHAT_KEY, history);
 
-    for (const session of this.sessions.values()) {
-      this.send(session.socket, { type: 'chat', entry });
-    }
+    this.broadcast({ type: 'chat', entry });
   }
 
   private async onAction(
@@ -395,16 +432,14 @@ export class Ship implements DurableObject {
     await this.state.storage.put(`${BOSS_KEY}:${region}`, outcome.boss);
     await this.saveRecord(outcome.record);
     this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
-    for (const session of this.sessions.values()) {
-      this.send(session.socket, { type: 'boss', boss: bossState(region, outcome.boss) });
-    }
+    this.broadcast({ type: 'boss', boss: bossState(region, outcome.boss) });
     if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
     if (outcome.boss.dead && !boss.dead) {
       const text = `【全舰播报】${name} 击败了${BOSSES[region].name}！`;
       await this.pushSystemChat(text, now);
-      for (const session of this.sessions.values()) {
-        if (session.name !== name) {
-          this.send(session.socket, { type: 'notify', level: 'success', text });
+      for (const { socket: peer, connection: peerConnection } of this.online()) {
+        if (peerConnection.name !== name) {
+          this.send(peer, { type: 'notify', level: 'success', text });
         }
       }
     }
@@ -438,10 +473,11 @@ export class Ship implements DurableObject {
   private async onClose(socket: WebSocket): Promise<void> {
     const connection = this.connectionOf(socket);
     if (!connection) return;
-    this.sessions.delete(connection.name);
+    // 同一账号多连接（重连窗口内新旧并存）时，仍有其它在线连接就不算离线
+    if (this.onlineNames(socket).has(connection.name)) return;
     const record = await this.loadRecord(connection.name);
     if (record) {
-      await this.saveRecord({ ...record, lastSeenAt: Date.now(), cultivating: false });
+      await this.saveRecord({ ...record, lastSeenAt: Date.now() });
     }
     await this.broadcastRoster();
   }
