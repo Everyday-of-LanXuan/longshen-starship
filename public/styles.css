@@ -88,7 +88,7 @@ main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
 .marker .tag { display: inline-block; background: rgba(6, 10, 18, 0.7); padding: 1px 6px; border: 1px solid rgba(150, 180, 220, 0.3); }
 .marker.me .tag { border-color: rgba(232, 200, 126, 0.6); color: var(--gold); }
 .bossmarker { position: absolute; transform: translate(-50%, -100%); text-align: center; pointer-events: none; transition: left 0.35s linear, top 0.35s linear; }
-.bossmarker .bossmap { width: 144px; height: 192px; image-rendering: pixelated; background-image: url("/art/boss-shenyuan.png"); background-size: 576px 192px; background-repeat: no-repeat; animation: boss-idle 0.72s steps(4) infinite; filter: drop-shadow(0 0 14px rgba(255, 80, 110, 0.45)); }
+.bossmarker .bossmap { width: 144px; height: 192px; image-rendering: pixelated; background-image: url("/art/bosses/abyss.png"); background-size: 576px 192px; background-repeat: no-repeat; animation: boss-idle 0.72s steps(4) infinite; filter: drop-shadow(0 0 14px rgba(255, 80, 110, 0.45)); }
 @keyframes boss-idle { from { background-position-x: 0; } to { background-position-x: -576px; } }
 .bossmarker .tag { display: inline-block; background: rgba(24, 6, 16, 0.82); padding: 1px 8px; border: 1px solid rgba(255, 110, 140, 0.55); color: #ffb4bf; font-size: 11px; letter-spacing: 2px; text-shadow: 0 1px 3px #000; }
 #zonelabel { position: absolute; left: 22px; top: 18px; padding: 8px 14px; background: rgba(6, 10, 18, 0.72); border-left: 3px solid var(--gold); font-size: 15px; letter-spacing: 3px; color: var(--gold); }
@@ -109,7 +109,7 @@ aside { border-left: 1px solid var(--line); background: linear-gradient(180deg, 
 #bossbar[hidden] { display: none; }
 #bossbar .bosshead { display: flex; align-items: center; gap: 10px; }
 #bossbar .bossart { flex: none; width: 144px; height: 192px; display: flex; justify-content: center; overflow: hidden; }
-#bossbar .boss-sprite { flex: none; width: 144px; height: 192px; image-rendering: pixelated; background-image: url("/art/boss-shenyuan.png"); background-size: 576px 192px; background-repeat: no-repeat; animation: boss-idle 0.72s steps(4) infinite; filter: drop-shadow(0 0 10px rgba(255, 80, 110, 0.45)); }
+#bossbar .boss-sprite { flex: none; width: 144px; height: 192px; image-rendering: pixelated; background-image: url("/art/bosses/abyss.png"); background-size: 576px 192px; background-repeat: no-repeat; animation: boss-idle 0.72s steps(4) infinite; filter: drop-shadow(0 0 10px rgba(255, 80, 110, 0.45)); }
 #bossbar .bossinfo { flex: 1; min-width: 0; }
 #bossbar .bossinfo b { display: block; font-size: 15px; color: #ffb4bf; letter-spacing: 3px; font-weight: 500; }
 #bossbar .bossinfo small { display: block; font-size: 10px; color: #b98a9a; letter-spacing: 1px; margin-top: 2px; }

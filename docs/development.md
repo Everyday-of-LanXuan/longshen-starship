@@ -70,16 +70,17 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
   - 走过位置变化 > 0.003 时：按 x/y 差值判断朝向、加 `.walking` 播放 `xuanyu-walk`（0.48s steps(4) 循环）；停 620ms 后自动回到待机帧。位置仍走服务器权威的 roster 广播（`left/top` 过渡 0.35s）。
   - 顶栏 `.hportrait` 显示像素头像。
 
-## 世界 Boss：深渊圣君
+## 世界 Boss：十区各一位
 
-- 资源（`public/art/`）：`boss-shenyuan.png`（1×4 帧待机循环，每帧 72×96，共 288×96）、`boss-shenyuan@2x.png`（576×192）、`boss-shenyuan.gif`（144×192 预览，180ms/帧）。
-- 生成脚本：`tools/art/gen_boss_sprite.py`（与蓝轩宇同一套程序化像素画法）。
-- 形象：紫黑重甲、骨白双角、银白碎发与金冠、赤瞳、胸口赤红魂核、尖刺肩甲与利爪、破碎披风、两侧悬浮魔珠、脚下深渊魔焰；4 帧待机（呼吸 / 魔珠浮动 / 魂核与瞳光闪烁 / 魔焰跳动）。
-- 游戏内接入：
-  - `renderBoss()`：进入 `abyss` 时显示右侧 `#bossbar`——2 倍立绘 `.boss-sprite`（`boss-idle` steps(4) 循环）+ 名称「深渊圣君」+ 状态 `#bossstate` + HP 条；`dead` 时加 `.dead`（立绘置灰停帧、0 血条、「已退潮 · 等待再临」）。
-  - `renderMarkers()`：在深渊地图的祭坛位置（约 0.53, 0.27）叠加 `bossmarker` 待机立绘（144×192），死亡后隐藏，重生后随 `boss` 广播恢复。
-  - 收到 `boss` 消息（受击后）调用 `flashBoss()` 让立绘抖动 0.28s；`renderMarkers()` 同步刷新 Boss 在地图上的存亡。
-  - Boss 的数值（`BOSS`）与规则（`hitBoss` / `settleBoss`）未改；仅把死亡文案中的「深红神王」统一为「深渊圣君」。
+- 数值：`src/server/game-data.ts` 的 `BOSSES`（按 `RegionKey` 取）。字段 `name / title / maxHp / respawnMs / damageBase / damagePerLevel / damageSpread / cooldownMs / rewardExp / rewardCrystals`。深渊圣君沿用原 `BOSS` 数值（100000 HP、30000ms 重生、60+12 伤害、300 经验、200 魂币），其余九位为新增；十区 `actions` 都含 `boss`。
+- 十位 Boss：plain 守擂斗罗·狂狮 → shrek 海神投影 → forest 泰坦巨猿 → ice 冰碧帝皇蝎 → sky 风雷翼王 → battle 断剑战将 → swamp 碧磷蛇皇 → volcano 火龙王·赤王 → sea 深海魔鲸王 → abyss 深渊圣君。
+- 资源：`public/art/bosses/<region>.png`，每张 288×96（4 帧 × 72×96 待机循环）；图鉴 `public/art/bosses.html`。生成脚本 `tools/art/gen_region_bosses.py`；深渊圣君另见 `boss-shenyuan.png` / `boss.html` / `tools/art/gen_boss_sprite.py`。
+- 地图落点：`src/client/main.ts` 的 `BOSS_SPOTS`（按各地图祭坛 / 擂台 / 湖心等取归一化坐标）；立绘 2 倍像素显示（144×192）。
+- 协议：`welcome` 的 `boss` 改为 `bosses: BossState[]`（每项带 `region / name / title / hp / maxHp / dead`）；`{ type: 'boss', boss }` 的 `boss` 也带 `region`，客户端按 `self.region` 取 `currentBoss()`。
+- 存储：每区一份 `boss:<region>` 的 `BossRecord`；旧 `boss` 键仅用于深渊圣君的迁移读取。
+- 规则：`makeBoss(region, now)` / `settleBoss(region, boss, now)` 按区取 `BOSSES`；`hitBoss(record, boss, now, rng)` 用 `record.region` 的 Boss 数值结算（伤害、冷却、奖励、重生）；`cooldowns.boss` 为每区独立冷却。
+- 前端：`renderBoss()` 按当前区 Boss 设置 `#bossname` / `#bosssub` / `#bosssprite` / `#bosshplabel` 与 HP；`dead` 时加 `.dead`（置灰停帧、0 血条、「已退潮 · 等待再临」）。`renderMarkers()` 在当前区地图的 `BOSS_SPOTS` 位置叠加 `bossmarker` 待机立绘，死亡隐藏；`flashBoss()` 受击抖动 0.28s。
+- 测试：`test/game.test.ts` 覆盖十区 Boss 配置、深渊圣君数值快照、按区结算伤害/冷却、击退奖励与重生倒计时。
 
 ## 本地检查
 

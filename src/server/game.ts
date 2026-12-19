@@ -6,7 +6,7 @@ import type {
   ActionKey, BossRecord, PlayerRecord, RegionKey, Ring, Soul,
 } from '../contract.ts';
 import {
-  ACTIONS, BOSS, CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL,
+  ACTIONS, BOSSES, CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL,
   MOVE_BOUNDS, REGION_BY_KEY, RING_BASE_YEAR, RING_INTERVAL, RING_YEAR_SPREAD,
   SETTLE_STEP_MS, START, TELEPORT, expNeed, titleOf,
 } from './game-data.ts';
@@ -207,21 +207,23 @@ export function teleport(record: PlayerRecord, region: RegionKey, now: number): 
 }
 
 /** 世界 Boss 的惰性重生：不靠定时器，下一次交互时按时间判断。 */
-export function settleBoss(boss: BossRecord, now: number): BossRecord {
+export function settleBoss(region: RegionKey, boss: BossRecord, now: number): BossRecord {
   if (boss.dead && now >= boss.respawnAt) {
-    return { hp: BOSS.maxHp, maxHp: BOSS.maxHp, dead: false, respawnAt: 0 };
+    const spec = BOSSES[region];
+    return { hp: spec.maxHp, maxHp: spec.maxHp, dead: false, respawnAt: 0 };
   }
   return boss;
 }
 
-export function makeBoss(now: number): BossRecord {
-  return { hp: BOSS.maxHp, maxHp: BOSS.maxHp, dead: false, respawnAt: now };
+export function makeBoss(region: RegionKey, now: number): BossRecord {
+  const spec = BOSSES[region];
+  return { hp: spec.maxHp, maxHp: spec.maxHp, dead: false, respawnAt: now };
 }
 
 export type BossOutcome = {
   record: PlayerRecord;
   boss: BossRecord;
-  code?: 'COOLDOWN' | 'NOT_HERE' | 'ALREADY_DONE';
+  code?: 'COOLDOWN' | 'ALREADY_DONE';
   notice?: { level: 'info' | 'success' | 'danger'; text: string };
 };
 
@@ -231,14 +233,7 @@ export function hitBoss(
   now: number,
   rng: Rng,
 ): BossOutcome {
-  if (record.region !== 'abyss') {
-    return {
-      record,
-      boss,
-      code: 'NOT_HERE',
-      notice: { level: 'danger', text: '需站在深渊裂隙旁才能攻击。' },
-    };
-  }
+  const spec = BOSSES[record.region];
   const readyAt = record.cooldowns['boss'] ?? 0;
   if (readyAt > now) {
     return { record, boss, code: 'COOLDOWN', notice: { level: 'danger', text: '出手太快了。' } };
@@ -248,28 +243,28 @@ export function hitBoss(
       record,
       boss,
       code: 'ALREADY_DONE',
-      notice: { level: 'info', text: '深渊裂隙暂时平静，圣君尚未降临。' },
+      notice: { level: 'info', text: `${spec.name}尚未降临。` },
     };
   }
 
-  const damage = BOSS.damageBase + record.level * BOSS.damagePerLevel
-    + Math.floor(rng() * BOSS.damageSpread);
+  const damage = spec.damageBase + record.level * spec.damagePerLevel
+    + Math.floor(rng() * spec.damageSpread);
   const hp = Math.max(0, boss.hp - damage);
   const dead = hp === 0;
   const nextBoss: BossRecord = dead
-    ? { ...boss, hp, dead: true, respawnAt: now + BOSS.respawnMs }
+    ? { ...boss, hp, dead: true, respawnAt: now + spec.respawnMs }
     : { ...boss, hp };
 
   let nextRecord: PlayerRecord = {
     ...record,
-    cooldowns: { ...record.cooldowns, boss: now + BOSS.cooldownMs },
+    cooldowns: { ...record.cooldowns, boss: now + spec.cooldownMs },
     stats: { ...record.stats, bossHits: record.stats.bossHits + 1 },
   };
 
   if (dead) {
     nextRecord = addSoulExp(
-      { ...nextRecord, crystals: nextRecord.crystals + BOSS.rewardCrystals },
-      BOSS.rewardExp,
+      { ...nextRecord, crystals: nextRecord.crystals + spec.rewardCrystals },
+      spec.rewardExp,
       rng,
     );
   }
@@ -278,8 +273,8 @@ export function hitBoss(
     record: nextRecord,
     boss: nextBoss,
     notice: dead
-      ? { level: 'success', text: `你击退了深渊圣君，魂币 +${BOSS.rewardCrystals}。` }
-      : { level: 'info', text: `对深渊圣君造成 ${damage} 点伤害。` },
+      ? { level: 'success', text: `你击退了${spec.name}，魂币 +${spec.rewardCrystals}。` }
+      : { level: 'info', text: `对${spec.name}造成 ${damage} 点伤害。` },
   };
 }
 

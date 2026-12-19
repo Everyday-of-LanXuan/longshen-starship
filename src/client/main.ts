@@ -2,7 +2,7 @@
  * 前端入口：渲染与交互。只做契约 + 守卫，不复制业务规则。
  */
 import type {
-  ActionKey, RegionView, RosterEntry, SelfState, TeleportView,
+  ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, TeleportView,
 } from '../contract.ts';
 import { parseServerMessage } from './guards.ts';
 
@@ -29,12 +29,34 @@ type State = {
   teleport?: TeleportView;
   roster: RosterEntry[];
   chat: { name: string; text: string; at: number }[];
-  boss?: { hp: number; maxHp: number; dead: boolean };
+  bosses: BossState[];
   socket?: WebSocket;
 };
 
-const state: State = { regions: [], roster: [], chat: [] };
+const state: State = { regions: [], roster: [], chat: [], bosses: [] };
 let soul = 'gold';
+
+/** 十区 Boss 在地图上的落脚点（归一化坐标：祭坛 / 擂台 / 湖心等，按地图取点）。 */
+const BOSS_SPOTS: Record<RegionKey, { x: number; y: number }> = {
+  plain: { x: 0.53, y: 0.76 },
+  shrek: { x: 0.23, y: 0.72 },
+  forest: { x: 0.56, y: 0.72 },
+  ice: { x: 0.73, y: 0.42 },
+  sky: { x: 0.53, y: 0.42 },
+  battle: { x: 0.48, y: 0.8 },
+  swamp: { x: 0.46, y: 0.55 },
+  volcano: { x: 0.82, y: 0.47 },
+  sea: { x: 0.4, y: 0.47 },
+  abyss: { x: 0.53, y: 0.27 },
+};
+
+function currentBoss(): BossState | undefined {
+  return state.bosses.find((boss) => boss.region === state.self?.region);
+}
+
+function bossSheet(region: RegionKey): string {
+  return `/art/bosses/${region}.png`;
+}
 
 /** 像素小人的朝向与走路状态（按玩家名记录，仅前端表现）。 */
 type Facing = 'down' | 'left' | 'right' | 'up';
@@ -97,7 +119,7 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       state.teleport = message.teleport;
       state.roster = message.roster;
       state.chat = message.chat;
-      state.boss = message.boss;
+      state.bosses = message.bosses;
       $('login').hidden = true;
       $('app').hidden = false;
       renderChatAll();
@@ -121,7 +143,11 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       toast(message.text, message.level);
       break;
     case 'boss':
-      state.boss = message.boss;
+      if (state.bosses.some((boss) => boss.region === message.boss.region)) {
+        state.bosses = state.bosses.map((boss) => (boss.region === message.boss.region ? message.boss : boss));
+      } else {
+        state.bosses = [...state.bosses, message.boss];
+      }
       renderBoss();
       renderMarkers();
       flashBoss();
@@ -168,7 +194,7 @@ const ACTION_LABELS: Record<ActionKey, string> = {
   hunt: '猎杀魂兽',
   explore: '探索此地',
   rest: '城内歇脚',
-  boss: '攻击深渊圣君',
+  boss: '挑战世界 Boss',
   arena: '斗兽场试炼',
   shop: '商铺淬炼',
 };
@@ -187,9 +213,10 @@ function renderSpots(region: RegionView): void {
 function renderActions(region: RegionView): void {
   const box = $('acts');
   box.innerHTML = '';
+  const boss = currentBoss();
   for (const action of region.actions) {
     const button = document.createElement('button');
-    button.textContent = ACTION_LABELS[action];
+    button.textContent = action === 'boss' && boss ? `挑战${boss.name}` : ACTION_LABELS[action];
     button.addEventListener('click', () => send({ type: 'action', action }));
     box.appendChild(button);
   }
@@ -202,13 +229,17 @@ function renderActions(region: RegionView): void {
 
 function renderBoss(): void {
   const bar = $('bossbar');
-  const boss = state.boss;
-  if (!boss || state.self?.region !== 'abyss') {
+  const boss = currentBoss();
+  if (!boss) {
     bar.hidden = true;
     return;
   }
   bar.hidden = false;
   bar.classList.toggle('dead', boss.dead);
+  $('bossname').textContent = boss.name;
+  $('bosssub').textContent = boss.title;
+  $('bosshplabel').textContent = `${boss.name} HP`;
+  $('bosssprite').style.backgroundImage = `url("${bossSheet(boss.region)}")`;
   const percent = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
   $('bosshp').textContent = boss.dead ? '已退潮' : `${percent}%`;
   $('bossstate').textContent = boss.dead ? '已退潮 · 等待再临' : '降临中';
@@ -296,17 +327,20 @@ function renderMarkers(): void {
     marker.append(avatar, tag);
     layer.appendChild(marker);
   }
-  // 深渊裂隙：Boss 在祭坛上待机（已退潮时不出现）
-  if (region === 'abyss' && state.boss && !state.boss.dead) {
+  // 当前区域的 Boss 在地图固定点位待机（已退潮时不出现）
+  const boss = currentBoss();
+  if (boss && !boss.dead) {
+    const spot = BOSS_SPOTS[boss.region];
     const bossMarker = document.createElement('div');
     bossMarker.className = 'bossmarker';
-    bossMarker.style.left = `${offsetX + 0.53 * image.width}px`;
-    bossMarker.style.top = `${offsetY + 0.27 * image.height}px`;
+    bossMarker.style.left = `${offsetX + spot.x * image.width}px`;
+    bossMarker.style.top = `${offsetY + spot.y * image.height}px`;
     const art = document.createElement('div');
     art.className = 'bossmap';
+    art.style.backgroundImage = `url("${bossSheet(boss.region)}")`;
     const tag = document.createElement('div');
     tag.className = 'tag';
-    tag.textContent = '深渊圣君';
+    tag.textContent = boss.name;
     bossMarker.append(art, tag);
     layer.appendChild(bossMarker);
   }

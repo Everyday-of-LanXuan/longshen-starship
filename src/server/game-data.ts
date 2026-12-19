@@ -70,63 +70,63 @@ export const REGIONS: readonly RegionView[] = [
     key: 'plain', name: '武魂平原', sub: '斗罗城 · 主城', color: '#e8c87e', lv: '安全区',
     img: '/map/regions/plain.png',
     desc: '斗罗城坐落在平原中央，武魂广场、任务大厅与拍卖行都在这里。',
-    actions: ['mission', 'rest'],
+    actions: ['mission', 'rest', 'boss'],
     spots: ['斗罗城', '武魂广场', '任务大厅', '拍卖行', '竞技场', '锻造街'],
   },
   {
     key: 'shrek', name: '史莱克城', sub: '学院 · 海神湖 · 唐门 · 斗兽场', color: '#7fd8ff', lv: '20–60',
     img: '/map/regions/shrek.png',
     desc: '斗罗星第一大城：西北是史莱克学院与海神阁，海神湖波光潋滟；东北是唐门与传灵塔；东南斗兽场鼓声不息；南街商铺林立，云端之上还有一座天空之城。',
-    actions: ['cultivate', 'mission', 'arena', 'shop'],
+    actions: ['cultivate', 'mission', 'arena', 'shop', 'boss'],
     spots: ['史莱克学院', '海神阁', '海神湖', '唐门', '传灵塔', '斗兽场', '商铺街', '拍卖行', '天空之城', '中央广场'],
   },
   {
     key: 'forest', name: '星斗大森林', sub: '万兽之森', color: '#7dffb0', lv: '10–80',
     img: '/map/regions/forest.png',
     desc: '魂兽栖息之地，猎杀魂兽可淬炼魂力，也有机会获得魂环。',
-    actions: ['hunt', 'cultivate'],
+    actions: ['hunt', 'cultivate', 'boss'],
     spots: ['星斗大森林', '生命之湖', '魂兽祭坛', '十年区', '万年区', '核心禁地'],
   },
   {
     key: 'ice', name: '极北冰原', sub: '霜寂之北', color: '#bfefff', lv: '35–55',
     img: '/map/regions/ice.png',
     desc: '极光与暴雪之下，雪魂兽成群迁徙，冰层下封存着万年前的残骸。',
-    actions: ['hunt', 'explore'],
+    actions: ['hunt', 'explore', 'boss'],
     spots: ['极北冰原', '冰晶洞窟', '雪原营地', '极光台'],
   },
   {
     key: 'sky', name: '天空之城', sub: '浮空之境', color: '#c9b6ff', lv: '70–80',
     img: '/map/regions/sky.png',
     desc: '云海之上的浮空城，风元素与遗迹交织，只有强者能登临。',
-    actions: ['explore', 'mission'],
+    actions: ['explore', 'mission', 'boss'],
     spots: ['天空之城', '浮空祭坛', '风之回廊', '雷云之巅'],
   },
   {
     key: 'battle', name: '荒古战场', sub: '万年前的回响', color: '#ffab6b', lv: '自由',
     img: '/map/regions/battle.png',
     desc: '自由 PvP 区，魂力紊乱、亡魂不散，掉落翻倍。',
-    actions: ['hunt', 'explore'],
+    actions: ['hunt', 'explore', 'boss'],
     spots: ['荒古战场', '断剑峡谷', '魂骨矿脉', '残破要塞'],
   },
   {
     key: 'swamp', name: '幽冥沼泽', sub: '瘴起之地', color: '#b58cff', lv: '30–50',
     img: '/map/regions/swamp.png',
     desc: '毒瘴弥漫，古墓与亡者渡口藏在沼泽深处。',
-    actions: ['explore', 'hunt'],
+    actions: ['explore', 'hunt', 'boss'],
     spots: ['幽冥沼泽', '毒瘴林', '古墓群', '亡者渡口'],
   },
   {
     key: 'volcano', name: '落日火山', sub: '赤炎之南', color: '#ff8f6a', lv: '40–70',
     img: '/map/regions/volcano.png',
     desc: '火山口终年喷发，火属性魂兽与地火精华在此汇聚。',
-    actions: ['hunt', 'explore'],
+    actions: ['hunt', 'explore', 'boss'],
     spots: ['落日火山', '熔岩洞', '火灵祭坛', '岩浆瀑布'],
   },
   {
     key: 'sea', name: '海神海域', sub: '潮汐与深蓝', color: '#6fb8ff', lv: '60–80',
     img: '/map/regions/sea.png',
     desc: '海神岛残留神念，深海沟中栖息着巨大的海魂兽。',
-    actions: ['explore', 'hunt'],
+    actions: ['explore', 'hunt', 'boss'],
     spots: ['海神海域', '海神岛', '深海沟', '沉船遗迹'],
   },
   {
@@ -151,16 +151,75 @@ export const TELEPORT: TeleportView = {
 
 /* ------------------------------ 世界 Boss ------------------------------ */
 
-export const BOSS = {
-  maxHp: 100_000,
-  respawnMs: 30_000,
-  damageBase: 60,
-  damagePerLevel: 12,
-  damageSpread: 40,
-  cooldownMs: 1000,
-  rewardExp: 300,
-  rewardCrystals: 200,
-} as const;
+export type BossSpec = {
+  name: string;
+  title: string;
+  maxHp: number;
+  respawnMs: number;
+  damageBase: number;
+  damagePerLevel: number;
+  damageSpread: number;
+  cooldownMs: number;
+  rewardExp: number;
+  rewardCrystals: number;
+};
+
+/**
+ * 十区各自的世界 Boss（数值只在这里；深渊圣君沿用原有数值，其余为新增）。
+ * 每区一个，位置见客户端 BOSS_SPOTS；战斗规则统一走 game.ts 的 hitBoss / settleBoss。
+ */
+export const BOSSES: Record<RegionKey, BossSpec> = {
+  plain: {
+    name: '守擂斗罗·狂狮', title: '武魂广场 · 擂台守关',
+    maxHp: 1_200, respawnMs: 20_000, damageBase: 30, damagePerLevel: 12, damageSpread: 20,
+    cooldownMs: 1000, rewardExp: 60, rewardCrystals: 30,
+  },
+  shrek: {
+    name: '海神投影', title: '海神湖 · 学院试炼',
+    maxHp: 18_000, respawnMs: 25_000, damageBase: 50, damagePerLevel: 10, damageSpread: 30,
+    cooldownMs: 1000, rewardExp: 180, rewardCrystals: 120,
+  },
+  forest: {
+    name: '泰坦巨猿', title: '星斗大森林 · 万兽之王',
+    maxHp: 30_000, respawnMs: 25_000, damageBase: 55, damagePerLevel: 10, damageSpread: 40,
+    cooldownMs: 1000, rewardExp: 200, rewardCrystals: 140,
+  },
+  ice: {
+    name: '冰碧帝皇蝎', title: '极北冰原 · 冰帝',
+    maxHp: 26_000, respawnMs: 25_000, damageBase: 52, damagePerLevel: 10, damageSpread: 35,
+    cooldownMs: 1000, rewardExp: 190, rewardCrystals: 130,
+  },
+  sky: {
+    name: '风雷翼王', title: '天空之城 · 云海霸主',
+    maxHp: 60_000, respawnMs: 30_000, damageBase: 80, damagePerLevel: 14, damageSpread: 50,
+    cooldownMs: 1000, rewardExp: 320, rewardCrystals: 220,
+  },
+  battle: {
+    name: '断剑战将', title: '荒古战场 · 万年战魂',
+    maxHp: 40_000, respawnMs: 25_000, damageBase: 65, damagePerLevel: 12, damageSpread: 45,
+    cooldownMs: 1000, rewardExp: 240, rewardCrystals: 160,
+  },
+  swamp: {
+    name: '碧磷蛇皇', title: '幽冥沼泽 · 毒沼之主',
+    maxHp: 22_000, respawnMs: 25_000, damageBase: 48, damagePerLevel: 10, damageSpread: 30,
+    cooldownMs: 1000, rewardExp: 170, rewardCrystals: 110,
+  },
+  volcano: {
+    name: '火龙王·赤王', title: '落日火山 · 地火之王',
+    maxHp: 42_000, respawnMs: 25_000, damageBase: 65, damagePerLevel: 12, damageSpread: 40,
+    cooldownMs: 1000, rewardExp: 250, rewardCrystals: 170,
+  },
+  sea: {
+    name: '深海魔鲸王', title: '海神海域 · 深海霸主',
+    maxHp: 55_000, respawnMs: 30_000, damageBase: 75, damagePerLevel: 13, damageSpread: 45,
+    cooldownMs: 1000, rewardExp: 300, rewardCrystals: 200,
+  },
+  abyss: {
+    name: '深渊圣君', title: '深渊裂隙 · 世界 Boss',
+    maxHp: 100_000, respawnMs: 30_000, damageBase: 60, damagePerLevel: 12, damageSpread: 40,
+    cooldownMs: 1000, rewardExp: 300, rewardCrystals: 200,
+  },
+};
 
 /* ------------------------------ 边界 ------------------------------ */
 

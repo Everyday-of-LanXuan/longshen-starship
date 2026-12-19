@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 数值对账与结算回放单测。
  * 纯逻辑必须注入 now / rng，禁止用 sleep 推进状态。
  */
@@ -11,7 +11,7 @@ import {
   addSoulExp, createPlayer, doAction, hitBoss, makeBoss, settle, settleBoss, teleport,
 } from '../src/server/game.ts';
 import {
-  BOSS, REGIONS, SETTLE_STEP_MS, TELEPORT, expNeed, titleOf,
+  BOSSES, REGIONS, SETTLE_STEP_MS, TELEPORT, expNeed, titleOf,
 } from '../src/server/game-data.ts';
 
 /** 固定种子 LCG：单测不允许使用 Math.random。 */
@@ -137,18 +137,53 @@ test('商铺淬炼：花费魂币换魂力，魂币不足拒绝', () => {
   assert.equal(denied.record.level, 1);
 });
 
-test('世界 Boss 惰性重生', () => {
-  const boss = { ...makeBoss(0), hp: 0, dead: true, respawnAt: 1_000 };
-  assert.equal(settleBoss(boss, 999).dead, true);
-  const revived = settleBoss(boss, 1_000);
-  assert.equal(revived.dead, false);
-  assert.equal(revived.hp, BOSS.maxHp);
+test('十区各有一个 Boss，深渊圣君数值未动', () => {
+  assert.equal(Object.keys(BOSSES).length, 10);
+  for (const region of REGIONS) {
+    assert.ok(BOSSES[region.key], `缺少 ${region.key} 的 Boss`);
+    assert.ok(region.actions.includes('boss'), `${region.key} 未开放 boss 行动`);
+    assert.ok(BOSSES[region.key].name.length > 0);
+  }
+  assert.equal(BOSSES.abyss.name, '深渊圣君');
+  assert.equal(BOSSES.abyss.maxHp, 100_000);
+  assert.equal(BOSSES.abyss.respawnMs, 30_000);
+  assert.equal(BOSSES.abyss.damageBase, 60);
+  assert.equal(BOSSES.abyss.damagePerLevel, 12);
+  assert.equal(BOSSES.abyss.damageSpread, 40);
+  assert.equal(BOSSES.abyss.rewardExp, 300);
+  assert.equal(BOSSES.abyss.rewardCrystals, 200);
 });
 
-test('Boss 只能在本区域攻击', () => {
-  const base = createPlayer('蓝轩宇', 'twin', 0);
-  const outcome = hitBoss(base, makeBoss(0), 0, lcg(6));
-  assert.equal(outcome.code, 'NOT_HERE');
+test('世界 Boss 惰性重生', () => {
+  const boss = { ...makeBoss('abyss', 0), hp: 0, dead: true, respawnAt: 1_000 };
+  assert.equal(settleBoss('abyss', boss, 999).dead, true);
+  const revived = settleBoss('abyss', boss, 1_000);
+  assert.equal(revived.dead, false);
+  assert.equal(revived.hp, BOSSES.abyss.maxHp);
+});
+
+test('Boss 按所在区域结算伤害与冷却', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), region: 'battle' as const };
+  const rng = lcg(6);
+  const outcome = hitBoss(base, makeBoss('battle', 0), 0, rng);
+  assert.equal(outcome.code, undefined);
+  assert.equal(outcome.boss.maxHp, BOSSES.battle.maxHp);
+  const damage = BOSSES.battle.maxHp - outcome.boss.hp;
+  assert.ok(damage >= BOSSES.battle.damageBase + BOSSES.battle.damagePerLevel);
+  assert.ok(damage < BOSSES.battle.damageBase + BOSSES.battle.damagePerLevel + BOSSES.battle.damageSpread);
+  assert.equal(outcome.record.cooldowns['boss'], BOSSES.battle.cooldownMs);
+  const again = hitBoss(outcome.record, outcome.boss, 1, rng);
+  assert.equal(again.code, 'COOLDOWN');
+});
+
+test('击退 Boss 发奖励并进入重生倒计时', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), region: 'plain' as const };
+  const rng = lcg(7);
+  const outcome = hitBoss(base, { ...makeBoss('plain', 0), hp: 1 }, 0, rng);
+  assert.equal(outcome.boss.dead, true);
+  assert.equal(outcome.boss.respawnAt, BOSSES.plain.respawnMs);
+  assert.equal(outcome.record.crystals, base.crystals + BOSSES.plain.rewardCrystals);
+  assert.ok(outcome.notice?.text.includes(BOSSES.plain.name));
 });
 
 test('数值表快照', () => {

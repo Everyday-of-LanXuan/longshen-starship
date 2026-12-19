@@ -1,9 +1,11 @@
 /**
  * 视图层：把持久化记录组装成协议视图。
  */
-import type { BossRecord, BossState, PlayerRecord, RosterEntry, SelfState } from '../contract.ts';
+import type {
+  BossRecord, BossState, PlayerRecord, RegionKey, RosterEntry, SelfState,
+} from '../contract.ts';
 import { cooldownsRemaining } from './game.ts';
-import { expNeed, titleOf } from './game-data.ts';
+import { BOSSES, expNeed, titleOf } from './game-data.ts';
 
 export function selfState(record: PlayerRecord, now: number): SelfState {
   return {
@@ -35,6 +37,7 @@ export function rosterEntry(record: PlayerRecord, online: boolean): RosterEntry 
   };
 }
 
-export function bossState(boss: BossRecord): BossState {
-  return { hp: boss.hp, maxHp: boss.maxHp, dead: boss.dead };
+export function bossState(region: RegionKey, boss: BossRecord): BossState {
+  const spec = BOSSES[region];
+  return { region, name: spec.name, title: spec.title, hp: boss.hp, maxHp: boss.maxHp, dead: boss.dead };
 }

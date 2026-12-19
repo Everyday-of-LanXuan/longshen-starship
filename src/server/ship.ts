@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 状态宿主：每艘星舰一个 Durable Object。
  * - 所有 handler 经 enqueue() 串行执行，避免 read-modify-write 丢更新。
  * - 禁止任何定时器 / alarm：状态推进只走 settle() 惰性回放。
@@ -123,11 +123,15 @@ export class Ship implements DurableObject {
     return parsed.success ? parsed.data : [];
   }
 
-  private async loadBoss(now: number): Promise<BossRecord> {
-    const raw = await this.state.storage.get<unknown>(BOSS_KEY);
+  /** 每区一个 Boss：key 为 `boss:<region>`；`boss` 旧键仅作为深渊圣君的存档迁移来源。 */
+  private async loadBoss(region: RegionKey, now: number): Promise<BossRecord> {
+    let raw = await this.state.storage.get<unknown>(`${BOSS_KEY}:${region}`);
+    if (raw === undefined && region === 'abyss') {
+      raw = await this.state.storage.get<unknown>(BOSS_KEY);
+    }
     const parsed = BossRecordSchema.safeParse(raw);
-    const boss = parsed.success ? parsed.data : makeBoss(now);
-    return settleBoss(boss, now);
+    const boss = parsed.success ? parsed.data : makeBoss(region, now);
+    return settleBoss(region, boss, now);
   }
 
   private async broadcastRoster(): Promise<void> {
@@ -190,7 +194,9 @@ export class Ship implements DurableObject {
     socket.serializeAttachment({ name, lastChatAt: 0 });
     this.sessions.set(name, { name, socket });
 
-    const boss = await this.loadBoss(now);
+    const bosses = await Promise.all(
+      REGIONS.map(async (region) => bossState(region.key, await this.loadBoss(region.key, now))),
+    );
     const chat = await this.loadChat();
     const records = await this.loadAll();
     const roster = records.map((entry) => rosterEntry(entry, this.sessions.has(entry.name)));
@@ -202,7 +208,7 @@ export class Ship implements DurableObject {
       teleport: TELEPORT,
       roster,
       chat,
-      boss: bossState(boss),
+      bosses,
     });
     await this.broadcastRoster();
     this.logger.info('登舰 {name}', { name });
@@ -259,16 +265,17 @@ export class Ship implements DurableObject {
     const settled = settle(existing, now, rng);
 
     if (action === 'boss') {
-      const boss = await this.loadBoss(now);
+      const region = settled.region;
+      const boss = await this.loadBoss(region, now);
       const outcome = hitBoss(settled, boss, now, rng);
       if (outcome.code) {
         return this.error(socket, outcome.code, outcome.notice?.text ?? '无法攻击。');
       }
-      await this.state.storage.put(BOSS_KEY, outcome.boss);
+      await this.state.storage.put(`${BOSS_KEY}:${region}`, outcome.boss);
       await this.saveRecord(outcome.record);
       this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
       for (const session of this.sessions.values()) {
-        this.send(session.socket, { type: 'boss', boss: bossState(outcome.boss) });
+        this.send(session.socket, { type: 'boss', boss: bossState(region, outcome.boss) });
       }
       if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
       return;

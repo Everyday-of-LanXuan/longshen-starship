@@ -133,6 +133,9 @@ export const RosterEntrySchema = z.object({
 export type RosterEntry = z.infer<typeof RosterEntrySchema>;
 
 export const BossStateSchema = z.object({
+  region: RegionKeySchema,
+  name: z.string().describe('Boss 名称（来自 game-data 的 BOSSES）'),
+  title: z.string().describe('Boss 称号 / 所在位置'),
   hp: z.number(),
   maxHp: z.number(),
   dead: z.boolean(),
@@ -158,7 +161,7 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     teleport: TeleportViewSchema,
     roster: z.array(RosterEntrySchema),
     chat: z.array(ChatEntrySchema),
-    boss: BossStateSchema,
+    bosses: z.array(BossStateSchema),
   }),
   z.object({ type: z.literal('state'), self: SelfStateSchema }),
   z.object({ type: z.literal('roster'), roster: z.array(RosterEntrySchema) }),
