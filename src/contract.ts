@@ -1,375 +1,174 @@
 /**
- * 前后端唯一契约。
- *
- * 规则（见 CONTRIBUTING.md）：
- * - 所有跨模块 / 跨边界的结构都在这里用 zod 定义，类型一律 `z.infer` 派生；
- *   禁止在别处手写平行的 `interface`。
- * - 入站消息（客户端 / HTTP / localStorage）一律用 `strictObject`：未知键直接报错。
- * - 持久化记录用 `z.object`：旧档多出的字段会被剥离，而不是让整条记录失效。
- * - 本模块只依赖 zod，不依赖 Workers / DOM / Node 类型，前后端都能 import。
+ * 契约层：唯一的结构定义来源。
+ * 持久化记录、视图、协议、存档全部在这里，类型一律由 schema 派生。
  */
-
 import { z } from 'zod';
 
-/* ============================ 基础类型 ============================ */
+/* ------------------------------ 基础枚举 ------------------------------ */
 
-/** 随机数来源，测试时可替换为固定序列。 */
-export type Rng = () => number;
+export const RegionKeySchema = z.enum([
+  'plain', 'shrek', 'forest', 'ice', 'sky', 'battle', 'swamp', 'volcano', 'sea', 'abyss',
+]);
+export type RegionKey = z.infer<typeof RegionKeySchema>;
 
-export const BloodlineKeySchema = z.enum(['gold', 'silver', 'balance']);
-export type BloodlineKey = z.infer<typeof BloodlineKeySchema>;
+export const SoulSchema = z.enum(['gold', 'silver', 'twin']);
+export type Soul = z.infer<typeof SoulSchema>;
 
-/* ============================ 持久化结构 ============================ */
+export const ActionKeySchema = z.enum([
+  'cultivate', 'mission', 'hunt', 'explore', 'rest', 'boss', 'arena', 'shop',
+]);
+export type ActionKey = z.infer<typeof ActionKeySchema>;
 
-export const BoneSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  quality: z.string(),
-  color: z.string(),
-  bonus: z.number(),
-  equipped: z.boolean(),
+export const ErrorCodeSchema = z.enum([
+  'BAD_INPUT', 'NOT_LOGGED_IN', 'NAME_TAKEN', 'CHAT_TOO_FAST', 'COOLDOWN',
+  'NO_CRYSTALS', 'REGION_LOCKED', 'NEED_LEVEL', 'NOT_HERE', 'ALREADY_DONE',
+]);
+export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
+
+/* ------------------------------ 持久化记录 ------------------------------ */
+
+export const RingSchema = z.object({
+  year: z.number().int().nonnegative().describe('魂环年限'),
+  color: z.string().describe('魂环颜色'),
 });
-export type Bone = z.infer<typeof BoneSchema>;
-
-export const SpiritSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  species: z.string(),
-  intimacy: z.number(),
-  bound: z.boolean(),
-});
-export type Spirit = z.infer<typeof SpiritSchema>;
-
-export const InventorySchema = z.object({
-  crystals: z.number(),
-  boneMats: z.number(),
-  essence: z.number(),
-  bones: z.array(BoneSchema),
-  spirits: z.array(SpiritSchema),
-});
-export type Inventory = z.infer<typeof InventorySchema>;
-
-export const ActiveMissionSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  category: z.string(),
-  endsAt: z.number(),
-  done: z.boolean(),
-});
-export type ActiveMission = z.infer<typeof ActiveMissionSchema>;
+export type Ring = z.infer<typeof RingSchema>;
 
 export const PlayerStatsSchema = z.object({
-  cultivateSeconds: z.number(),
-  missions: z.number(),
-  calmGiven: z.number(),
-  calmReceived: z.number(),
+  missions: z.number().int().nonnegative(),
+  hunts: z.number().int().nonnegative(),
+  explores: z.number().int().nonnegative(),
+  bossHits: z.number().int().nonnegative(),
 });
-export type PlayerStats = z.infer<typeof PlayerStatsSchema>;
 
-/**
- * 玩家持久化记录。
- *
- * `lastTickAt` 是上次结算到的步边界，`lastSeenAt` 是最后一次在线时刻，
- * 两者共同支撑「关页面继续挂机」的惰性回放。
- */
 export const PlayerRecordSchema = z.object({
-  id: z.string(),
   name: z.string(),
-  shipId: z.string(),
-  token: z.string(),
-  bloodlineKey: BloodlineKeySchema,
-  bloodlineLabel: z.string(),
-  soul: z.object({ rank: z.number(), exp: z.number() }),
-  spirit: z.object({ rank: z.number(), exp: z.number() }),
-  blood: z.object({
-    gold: z.number(),
-    silver: z.number(),
-    agitationUntil: z.number(),
-    stableUntil: z.number(),
-    buffUntil: z.number(),
-  }),
-  wasAgitated: z.boolean(),
+  soul: SoulSchema,
+  level: z.number().int().min(1).max(100),
+  exp: z.number().nonnegative(),
+  rings: z.array(RingSchema),
+  crystals: z.number().int().nonnegative(),
+  region: RegionKeySchema,
+  x: z.number(),
+  y: z.number(),
   cultivating: z.boolean(),
-  lastTickAt: z.number(),
-  lastSeenAt: z.number(),
-  calmCooldownUntil: z.number(),
-  activeMission: ActiveMissionSchema.nullable(),
-  inventory: InventorySchema,
+  cooldowns: z.record(z.string(), z.number()),
   stats: PlayerStatsSchema,
+  lastSettleAt: z.number().describe('惰性回放的步进锚点，必须按整 2 秒推进'),
+  createdAt: z.number(),
+  lastSeenAt: z.number(),
 });
 export type PlayerRecord = z.infer<typeof PlayerRecordSchema>;
 
-/* ============================ 聊天记录 ============================ */
+export const BossRecordSchema = z.object({
+  hp: z.number(),
+  maxHp: z.number(),
+  dead: z.boolean(),
+  respawnAt: z.number(),
+});
+export type BossRecord = z.infer<typeof BossRecordSchema>;
 
-export const ChatEntrySchema = z.union([
-  z.object({
-    kind: z.literal('chat'),
-    id: z.string(),
-    name: z.string(),
-    text: z.string(),
-    ts: z.number(),
-  }),
-  z.object({
-    kind: z.literal('system'),
-    text: z.string(),
-    ts: z.number(),
-  }),
-]);
+export const ChatEntrySchema = z.object({
+  name: z.string(),
+  text: z.string(),
+  at: z.number(),
+});
 export type ChatEntry = z.infer<typeof ChatEntrySchema>;
 
-/* ============================ 游戏事件（服务端内部） ============================ */
-
-export const NotifyEventSchema = z.object({
-  kind: z.literal('notify'),
-  text: z.string(),
-  level: z.enum(['info', 'success', 'danger', 'levelup']),
+/** WebSocket attachment：DO 休眠唤醒后实例字段会重置，身份只能放这里。 */
+export const ConnectionSchema = z.object({
+  name: z.string().min(1),
+  lastChatAt: z.number(),
 });
-export type NotifyEvent = z.infer<typeof NotifyEventSchema>;
+export type Connection = z.infer<typeof ConnectionSchema>;
 
-export const SystemEventSchema = z.object({
-  kind: z.literal('system'),
-  text: z.string(),
-});
-export type SystemEvent = z.infer<typeof SystemEventSchema>;
+/* ------------------------------ 视图 ------------------------------ */
 
-export const GameEventSchema = z.discriminatedUnion('kind', [
-  NotifyEventSchema,
-  SystemEventSchema,
-]);
-export type GameEvent = z.infer<typeof GameEventSchema>;
-
-/* ============================ 委托数据 ============================ */
-
-export const MissionRewardsSchema = z.object({
-  crystals: z.number(),
-  boneMats: z.number(),
-  essence: z.number(),
-  boneChance: z.number(),
-});
-export type MissionRewards = z.infer<typeof MissionRewardsSchema>;
-
-export const MissionDefSchema = z.object({
-  id: z.string(),
-  category: z.string(),
-  scene: z.string(),
+export const RegionViewSchema = z.object({
+  key: RegionKeySchema,
   name: z.string(),
+  sub: z.string(),
+  color: z.string(),
+  lv: z.string(),
+  img: z.string(),
   desc: z.string(),
-  seconds: z.number(),
-  soulReq: z.number(),
-  spiritReq: z.number(),
-  tier: z.number(),
-  rewards: MissionRewardsSchema,
+  actions: z.array(ActionKeySchema),
+  spots: z.array(z.string()).describe('区域地标列表，供前端展示'),
 });
-export type MissionDef = z.infer<typeof MissionDefSchema>;
+export type RegionView = z.infer<typeof RegionViewSchema>;
 
-/* ============================ 视图结构 ============================ */
-
-export const RankViewSchema = z.object({
-  rank: z.number(),
-  name: z.string(),
-  exp: z.number(),
-  need: z.number(),
-  percent: z.number(),
-  max: z.boolean(),
-  next: z.string(),
+export const TeleportViewSchema = z.object({
+  hubImage: z.string(),
+  cost: z.number().int().nonnegative(),
+  cooldownSec: z.number().int().nonnegative(),
+  order: z.array(RegionKeySchema),
 });
-export type RankView = z.infer<typeof RankViewSchema>;
-
-export const BloodViewSchema = z.object({
-  gold: z.number(),
-  silver: z.number(),
-  discord: z.number(),
-  agitated: z.boolean(),
-  agitationEndsAt: z.number(),
-  resonance: z.boolean(),
-  buffEndsAt: z.number(),
-  stableUntil: z.number(),
-});
-export type BloodView = z.infer<typeof BloodViewSchema>;
-
-export const ActiveMissionViewSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  category: z.string(),
-  endsAt: z.number(),
-  done: z.boolean(),
-  remainMs: z.number(),
-});
-export type ActiveMissionView = z.infer<typeof ActiveMissionViewSchema>;
+export type TeleportView = z.infer<typeof TeleportViewSchema>;
 
 export const SelfStateSchema = z.object({
-  id: z.string(),
   name: z.string(),
-  shipId: z.string(),
-  bloodlineKey: BloodlineKeySchema,
-  bloodlineLabel: z.string(),
-  soul: RankViewSchema,
-  spirit: RankViewSchema,
-  blood: BloodViewSchema,
+  soul: SoulSchema,
+  level: z.number().int(),
+  title: z.string(),
+  exp: z.number(),
+  need: z.number(),
+  rings: z.array(RingSchema),
+  crystals: z.number().int(),
+  region: RegionKeySchema,
+  x: z.number(),
+  y: z.number(),
   cultivating: z.boolean(),
-  boneBonus: z.number(),
-  onlineCount: z.number(),
-  rings: z.array(z.string()),
-  inventory: InventorySchema,
-  activeMission: ActiveMissionViewSchema.nullable(),
-  stats: PlayerStatsSchema,
-  calmCooldownEndsAt: z.number(),
+  cooldowns: z.record(z.string(), z.number()),
 });
 export type SelfState = z.infer<typeof SelfStateSchema>;
 
 export const RosterEntrySchema = z.object({
-  id: z.string(),
   name: z.string(),
-  bloodlineLabel: z.string(),
-  soulRank: z.string(),
-  spiritRank: z.string(),
-  cultivating: z.boolean(),
-  agitated: z.boolean(),
+  level: z.number().int(),
+  title: z.string(),
+  region: RegionKeySchema,
+  x: z.number(),
+  y: z.number(),
   online: z.boolean(),
 });
 export type RosterEntry = z.infer<typeof RosterEntrySchema>;
 
-/* ============================ 客户端 → 服务端 ============================ */
-
-const TextField = z.string().max(200);
-
-export const JoinMessageSchema = z.strictObject({
-  type: z.literal('join'),
-  name: z.string().max(64),
-  shipId: z.string().max(64),
-  bloodline: z.string().max(16).optional(),
-  token: z.string().max(64).optional(),
+export const BossStateSchema = z.object({
+  hp: z.number(),
+  maxHp: z.number(),
+  dead: z.boolean(),
 });
+export type BossState = z.infer<typeof BossStateSchema>;
 
-export const ChatMessageSchema = z.strictObject({
-  type: z.literal('chat'),
-  text: TextField,
-});
+/* ------------------------------ 协议 ------------------------------ */
 
-export const CultivateMessageSchema = z.strictObject({
-  type: z.literal('cultivate'),
-  active: z.boolean(),
-});
-
-export const AcceptMissionMessageSchema = z.strictObject({
-  type: z.literal('acceptMission'),
-  missionId: z.string().max(64),
-});
-
-export const CalmMessageSchema = z.strictObject({
-  type: z.literal('calm'),
-  targetId: z.string().max(64),
-});
-
-export const ToggleBoneMessageSchema = z.strictObject({
-  type: z.literal('toggleBone'),
-  boneId: z.string().max(64),
-});
-
-export const InboundMessageSchema = z.discriminatedUnion('type', [
-  JoinMessageSchema,
-  ChatMessageSchema,
-  CultivateMessageSchema,
-  AcceptMissionMessageSchema,
-  z.strictObject({ type: z.literal('claimMission') }),
-  CalmMessageSchema,
-  ToggleBoneMessageSchema,
-  z.strictObject({ type: z.literal('forgeBone') }),
-  z.strictObject({ type: z.literal('feedSpirit') }),
-  z.strictObject({ type: z.literal('leave') }),
-  z.strictObject({ type: z.literal('ping') }),
-  z.strictObject({ type: z.literal('sync') }),
+export const ClientMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('login'), name: z.string(), soul: SoulSchema }),
+  z.strictObject({ type: z.literal('move'), x: z.number(), y: z.number() }),
+  z.strictObject({ type: z.literal('chat'), text: z.string() }),
+  z.strictObject({ type: z.literal('action'), action: ActionKeySchema }),
+  z.strictObject({ type: z.literal('teleport'), region: RegionKeySchema }),
 ]);
-export type InboundMessage = z.infer<typeof InboundMessageSchema>;
-export type ClientMessage = InboundMessage;
-
-/* ============================ 服务端 → 客户端 ============================ */
-
-export const HelloMessageSchema = z.object({
-  type: z.literal('hello'),
-  serverTime: z.number(),
-});
-export type HelloMessage = z.infer<typeof HelloMessageSchema>;
-
-export const WelcomeMessageSchema = z.object({
-  type: z.literal('welcome'),
-  state: SelfStateSchema,
-  roster: z.array(RosterEntrySchema),
-  onlineCount: z.number(),
-  chats: z.array(ChatEntrySchema),
-  missions: z.array(MissionDefSchema),
-  ranks: z.object({ soul: z.array(z.string()), spirit: z.array(z.string()) }),
-  token: z.string(),
-});
-export type WelcomeMessage = z.infer<typeof WelcomeMessageSchema>;
-
-export const StateMessageSchema = z.object({
-  type: z.literal('state'),
-  state: SelfStateSchema,
-});
-export type StateMessage = z.infer<typeof StateMessageSchema>;
-
-export const RoomMessageSchema = z.object({
-  type: z.literal('room'),
-  roster: z.array(RosterEntrySchema),
-  onlineCount: z.number(),
-});
-export type RoomMessage = z.infer<typeof RoomMessageSchema>;
-
-export const ChatMessageOutSchema = z.object({
-  type: z.literal('chat'),
-  id: z.string(),
-  name: z.string(),
-  text: z.string(),
-  ts: z.number(),
-});
-export type ChatMessageOut = z.infer<typeof ChatMessageOutSchema>;
-
-export const SystemMessageSchema = z.object({
-  type: z.literal('system'),
-  text: z.string(),
-  ts: z.number(),
-});
-export type SystemMessage = z.infer<typeof SystemMessageSchema>;
-
-export const NotifyMessageSchema = z.object({
-  type: z.literal('notify'),
-  text: z.string(),
-  kind: z.enum(['info', 'success', 'danger', 'levelup']),
-});
-export type NotifyMessage = z.infer<typeof NotifyMessageSchema>;
-
-export const ErrorMessageSchema = z.object({
-  type: z.literal('error'),
-  text: z.string(),
-});
-export type ErrorMessage = z.infer<typeof ErrorMessageSchema>;
-
-export const PongMessageSchema = z.object({
-  type: z.literal('pong'),
-  t: z.number(),
-});
-export type PongMessage = z.infer<typeof PongMessageSchema>;
+export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 
 export const ServerMessageSchema = z.discriminatedUnion('type', [
-  HelloMessageSchema,
-  WelcomeMessageSchema,
-  StateMessageSchema,
-  RoomMessageSchema,
-  ChatMessageOutSchema,
-  SystemMessageSchema,
-  NotifyMessageSchema,
-  ErrorMessageSchema,
-  PongMessageSchema,
+  z.object({
+    type: z.literal('welcome'),
+    self: SelfStateSchema,
+    regions: z.array(RegionViewSchema),
+    teleport: TeleportViewSchema,
+    roster: z.array(RosterEntrySchema),
+    chat: z.array(ChatEntrySchema),
+    boss: BossStateSchema,
+  }),
+  z.object({ type: z.literal('state'), self: SelfStateSchema }),
+  z.object({ type: z.literal('roster'), roster: z.array(RosterEntrySchema) }),
+  z.object({ type: z.literal('chat'), entry: ChatEntrySchema }),
+  z.object({
+    type: z.literal('notify'),
+    level: z.enum(['info', 'success', 'danger']),
+    text: z.string(),
+  }),
+  z.object({ type: z.literal('boss'), boss: BossStateSchema }),
+  z.object({ type: z.literal('error'), code: ErrorCodeSchema, text: z.string() }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;
-
-/* ============================ 浏览器本地存档 ============================ */
-
-export const SavedIdentitySchema = z.strictObject({
-  name: z.string().max(12),
-  shipId: z.string().max(12),
-  bloodline: BloodlineKeySchema,
-  token: z.string(),
-});
-export type SavedIdentity = z.infer<typeof SavedIdentitySchema>;

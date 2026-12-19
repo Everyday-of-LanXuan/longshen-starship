@@ -1,246 +1,171 @@
-/**
- * 数值对账测试。
- *
- * 参考实现 `originalTickLoop` 原文照抄 Node 版 server.js 的主循环：
- * 每 2 秒、dt 按真实间隔、`clamp(dt, 0, 10)`。
- *
- * 被测实现是新的惰性回放 `settle()`。
- * 两者在「整步、无卡顿」的条件下必须逐帧一致；这是「没改数值」的硬证据。
+﻿/**
+ * 数值对账与结算回放单测。
+ * 纯逻辑必须注入 now / rng，禁止用 sleep 推进状态。
  */
-
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
-  MAX_STEPS,
-  TICK_MS,
-  TICK_SECONDS,
-  addSoulExp,
-  addSpiritExp,
-  checkMission,
-  clamp,
-  cultivateTick,
-  isAgitated,
-  makePlayer,
-  settle,
+  addSoulExp, createPlayer, doAction, hitBoss, makeBoss, settle, settleBoss, teleport,
 } from '../src/server/game.ts';
-import type { GameEvent, PlayerRecord, Rng } from '../src/contract.ts';
+import {
+  BOSS, REGIONS, SETTLE_STEP_MS, TELEPORT, expNeed, titleOf,
+} from '../src/server/game-data.ts';
 
-/** 确定性随机源（LCG），保证两次运行得到同一序列。 */
-function seededRng(seed: number): Rng {
-  let s = seed >>> 0;
+/** 固定种子 LCG：单测不允许使用 Math.random。 */
+function lcg(seed: number): () => number {
+  let state = seed >>> 0;
   return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 0x1_0000_0000;
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
   };
 }
 
-function newPlayer(now: number, cultivating: boolean): PlayerRecord {
-  const p = makePlayer({
-    id: 'p1',
-    name: '蓝轩宇',
-    shipId: 'NOVA-0715',
-    token: 't',
-    bloodline: 'balance',
-    now,
-  });
-  p.cultivating = cultivating;
-  return p;
-}
+test('回放按整 2 秒步推进', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 1_000);
+  const cultivating = { ...base, cultivating: true };
+  const rng = lcg(1);
+  const settled = settle(cultivating, 1_000 + SETTLE_STEP_MS * 2, rng);
 
-/**
- * 原版主循环的等价实现：
- * - 每 2000ms 一次 tick，dt = (now - lastTick)/1000
- * - lastTick 在 tick 结束时刷新（原版由循环体末尾赋值）
- */
-function originalTickLoop(
-  p: PlayerRecord,
-  startAt: number,
-  ticks: number,
-  rng: Rng,
-): GameEvent[] {
-  const events: GameEvent[] = [];
-  let lastTick = startAt;
-  for (let i = 0; i < ticks; i += 1) {
-    const now = startAt + (i + 1) * TICK_MS;
-    const dt = clamp((now - lastTick) / 1000, 0, 10);
-    lastTick = now;
-    if (p.cultivating) cultivateTick(p, dt, now, rng, events);
-    checkMission(p, now, events);
+  const perStep = 6 + 1 * 0.8;
+  assert.equal(settled.exp, perStep * 2);
+  assert.equal(settled.lastSettleAt, 1_000 + SETTLE_STEP_MS * 2);
+});
+
+test('不足一个步长不结算，锚点不前进', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 1_000), cultivating: true };
+  const settled = settle(base, 1_000 + SETTLE_STEP_MS - 1, lcg(2));
+  assert.equal(settled.exp, 0);
+  assert.equal(settled.lastSettleAt, 1_000);
+});
+
+test('升级时 exp 归零并丢弃溢出', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const need = expNeed(1);
+  const leveled = addSoulExp(base, need + 50, lcg(3));
+  assert.equal(leveled.level, 2);
+  assert.equal(leveled.exp, 0);
+});
+
+test('每 10 级凝聚魂环', () => {
+  let record = createPlayer('蓝轩宇', 'twin', 0);
+  const rng = lcg(4);
+  for (let step = 0; step < 9; step += 1) {
+    record = addSoulExp(record, expNeed(record.level), rng);
   }
-  return events;
-}
+  assert.equal(record.level, 10);
+  assert.equal(record.rings.length, 1);
+});
 
-function snapshot(p: PlayerRecord) {
-  return {
-    soulRank: p.soul.rank,
-    soulExp: p.soul.exp,
-    spiritRank: p.spirit.rank,
-    spiritExp: p.spirit.exp,
-    gold: p.blood.gold,
-    cultivateSeconds: p.stats.cultivateSeconds,
-  };
-}
+test('传送扣费与冷却', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const now = 10_000;
+  const outcome = teleport(base, 'shrek', now);
+  assert.equal(outcome.code, undefined);
+  assert.equal(outcome.record.crystals, base.crystals - TELEPORT.cost);
+  assert.equal(outcome.record.region, 'shrek');
+  assert.equal(outcome.record.cooldowns['teleport'], now + TELEPORT.cooldownSec * 1000);
+});
 
-/* ============================ 一致性 ============================ */
+test('魂币不足时拒绝传送', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), crystals: 0 };
+  const outcome = teleport(base, 'shrek', 10_000);
+  assert.equal(outcome.code, 'NO_CRYSTALS');
+  assert.equal(outcome.record.region, 'plain');
+});
 
-test('整步回放与原版 tick 循环逐帧一致（10 分钟）', () => {
-  const start = 1_800_000_000_000;
-  const ticks = 300; // 10 分钟
+test('传送冷却拦截', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), cooldowns: { teleport: 20_000 } };
+  const outcome = teleport(base, 'shrek', 10_000);
+  assert.equal(outcome.code, 'COOLDOWN');
+});
 
-  // 两边必须共用同一条随机序列，否则随机波动会让对比失去意义
-  const original = newPlayer(start, true);
-  const originalEvents = originalTickLoop(original, start, ticks, seededRng(42));
+test('区域行动限制与冷却', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const rng = lcg(5);
 
-  const replayed = newPlayer(start, true);
-  const replayRng = seededRng(42);
-  const settleEvents: GameEvent[] = [];
-  // 模拟「每 2 秒有人来要一次状态」：每次恰好推进一步
-  for (let i = 1; i <= ticks; i += 1) {
-    settleEvents.push(...settle(replayed, start + i * TICK_MS, replayRng).events);
+  const locked = doAction(base, 'cultivate', 0, rng);
+  assert.equal(locked.code, 'REGION_LOCKED');
+
+  const first = doAction(base, 'mission', 0, rng);
+  assert.equal(first.code, undefined);
+  assert.equal(first.record.crystals, base.crystals + 25);
+
+  const again = doAction(first.record, 'mission', 1_000, rng);
+  assert.equal(again.code, 'COOLDOWN');
+});
+
+test('史莱克城地标与行动齐全', () => {
+  const shrek = REGIONS.find((region) => region.key === 'shrek');
+  assert.ok(shrek);
+  for (const spot of ['史莱克学院', '海神阁', '海神湖', '唐门', '传灵塔', '斗兽场', '商铺街', '拍卖行', '天空之城']) {
+    assert.ok(shrek.spots.includes(spot), `缺少地标 ${spot}`);
   }
-
-  assert.deepEqual(snapshot(replayed), snapshot(original));
-  assert.equal(settleEvents.length, originalEvents.length);
-});
-
-test('一次性回放 10 分钟，修为推进与逐步推进完全一致', () => {
-  const start = 1_800_000_000_000;
-
-  // 关闭躁动（把 stableUntil 推到很远），使经验增长只由时间决定，
-  // 从而可以严格比较经验值而不受随机源调用次序影响。
-  const stepwise = newPlayer(start, true);
-  stepwise.blood.stableUntil = Number.MAX_SAFE_INTEGER;
-  for (let i = 1; i <= 300; i += 1) {
-    settle(stepwise, start + i * TICK_MS, seededRng(7));
+  for (const action of ['cultivate', 'mission', 'arena', 'shop'] as const) {
+    assert.ok(shrek.actions.includes(action), `缺少行动 ${action}`);
   }
-
-  const oneShot = newPlayer(start, true);
-  oneShot.blood.stableUntil = Number.MAX_SAFE_INTEGER;
-  settle(oneShot, start + 300 * TICK_MS, seededRng(7));
-
-  assert.equal(oneShot.soul.rank, stepwise.soul.rank);
-  assert.equal(oneShot.soul.exp, stepwise.soul.exp);
-  assert.equal(oneShot.spirit.rank, stepwise.spirit.rank);
-  assert.equal(oneShot.spirit.exp, stepwise.spirit.exp);
-  assert.equal(oneShot.stats.cultivateSeconds, 300 * TICK_SECONDS);
 });
 
-test('不足一步的余数不结算，且不丢失', () => {
-  const start = 1_800_000_000_000;
-  const p = newPlayer(start, true);
-  const base = snapshot(p);
-
-  // 只过 1.9 秒：不应有任何推进
-  settle(p, start + 1900, seededRng(1));
-  assert.deepEqual(snapshot(p), base);
-  assert.equal(p.lastTickAt, start);
-
-  // 再过 0.2 秒，累计 2.1 秒：只结算一步，余 0.1 秒
-  settle(p, start + 2100, seededRng(1));
-  assert.equal(p.stats.cultivateSeconds, TICK_SECONDS);
-  assert.equal(p.lastTickAt, start + TICK_MS);
-
-  // 累计到 4.1 秒：第二步，余数仍是 0.1 秒
-  settle(p, start + 4100, seededRng(1));
-  assert.equal(p.stats.cultivateSeconds, 2 * TICK_SECONDS);
+test('斗兽场试炼：仅史莱克城可用、有冷却并发奖励', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), region: 'shrek' as const };
+  const rng = lcg(7);
+  const first = doAction(base, 'arena', 0, rng);
+  assert.equal(first.code, undefined);
+  assert.equal(first.record.exp, 70);
+  assert.equal(first.record.crystals, base.crystals + 22); // 20 + 2×1 级
+  assert.equal(first.record.cooldowns['arena'], 60_000);
+  const again = doAction(first.record, 'arena', 1_000, rng);
+  assert.equal(again.code, 'COOLDOWN');
+  const elsewhere = doAction(createPlayer('蓝轩宇', 'twin', 0), 'arena', 0, rng);
+  assert.equal(elsewhere.code, 'REGION_LOCKED');
 });
 
-/* ============================ 升级溢出 ============================ */
-
-test('升级时经验清空、溢出丢弃（与原版一致）', () => {
-  const start = 1_800_000_000_000;
-  const p = newPlayer(start, true);
-  // 直接灌满一个大额经验：一次调用只能升一级，且 exp 归零
-  const before = p.soul.rank;
-  addSoulExp(p, 5000, []);
-  assert.equal(p.soul.rank, before + 1);
-  assert.equal(p.soul.exp, 0);
+test('商铺淬炼：花费魂币换魂力，魂币不足拒绝', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), region: 'shrek' as const };
+  const rng = lcg(8);
+  const ok = doAction(base, 'shop', 0, rng);
+  assert.equal(ok.code, undefined);
+  assert.equal(ok.record.crystals, base.crystals - 30);
+  assert.equal(ok.record.level, 2);
+  assert.equal(ok.record.exp, 0);
+  const poor = { ...base, crystals: 10 };
+  const denied = doAction(poor, 'shop', 0, rng);
+  assert.equal(denied.code, 'NO_CRYSTALS');
+  assert.equal(denied.record.crystals, 10);
+  assert.equal(denied.record.level, 1);
 });
 
-test('小步推进能连升多级，大步只升一级', () => {
-  const start = 1_800_000_000_000;
+test('世界 Boss 惰性重生', () => {
+  const boss = { ...makeBoss(0), hp: 0, dead: true, respawnAt: 1_000 };
+  assert.equal(settleBoss(boss, 999).dead, true);
+  const revived = settleBoss(boss, 1_000);
+  assert.equal(revived.dead, false);
+  assert.equal(revived.hp, BOSS.maxHp);
+});
 
-  const smallSteps = newPlayer(start, true);
-  for (let i = 0; i < 400; i += 1) {
-    addSoulExp(smallSteps, 100, []);
+test('Boss 只能在本区域攻击', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const outcome = hitBoss(base, makeBoss(0), 0, lcg(6));
+  assert.equal(outcome.code, 'NOT_HERE');
+});
+
+test('数值表快照', () => {
+  assert.equal(expNeed(1), 110);
+  assert.equal(titleOf(1), '魂士');
+  assert.equal(titleOf(91), '封号斗罗');
+  assert.equal(titleOf(100), '神级');
+});
+
+test('src/server 中不允许出现定时器与 console', () => {
+  const root = join(import.meta.dirname, '..', 'src', 'server');
+  const files = readdirSync(root).filter((name) => name.endsWith('.ts'));
+  const banned = [/setInterval\s*\(/, /setTimeout\s*\(/, /\balarm\s*\(/, /\bscheduled\s*\(/, /console\./];
+  for (const file of files) {
+    const source = readFileSync(join(root, file), 'utf8');
+    for (const pattern of banned) {
+      assert.equal(pattern.test(source), false, `${file} 命中禁用模式 ${String(pattern)}`);
+    }
   }
-
-  const bigStep = newPlayer(start, true);
-  addSoulExp(bigStep, 400 * 100, []);
-
-  assert.ok(
-    smallSteps.soul.rank > bigStep.soul.rank,
-    `小步应升得更多：small=${smallSteps.soul.rank} big=${bigStep.soul.rank}`,
-  );
-});
-
-/* ============================ 精神力 ============================ */
-
-test('精神力走独立等级表', () => {
-  const start = 1_800_000_000_000;
-  const p = newPlayer(start, true);
-  addSpiritExp(p, 100, []);
-  assert.equal(p.spirit.rank, 1);
-  assert.equal(p.spirit.exp, 0);
-  assert.equal(p.soul.rank, 0);
-});
-
-/* ============================ 躁动与委托 ============================ */
-
-test('躁动期间收益降为 40%', () => {
-  const start = 1_800_000_000_000;
-  const calm = newPlayer(start, true);
-  const agitated = newPlayer(start, true);
-  agitated.blood.agitationUntil = start + 60_000;
-
-  for (let i = 1; i <= 10; i += 1) {
-    const now = start + i * TICK_MS;
-    // 用同一随机源分别推进，避免随机波动影响对比
-    cultivateTick(calm, TICK_SECONDS, now, seededRng(3), []);
-    cultivateTick(agitated, TICK_SECONDS, now, seededRng(3), []);
-  }
-
-  assert.ok(isAgitated(agitated, start + 10 * TICK_MS));
-  const calmGain = calm.stats.cultivateSeconds;
-  const agitatedGain = agitated.stats.cultivateSeconds;
-  assert.equal(calmGain, agitatedGain); // 修炼时长同等计入
-  assert.ok(calm.soul.exp > agitated.soul.exp || calm.soul.rank >= agitated.soul.rank);
-});
-
-test('委托到点后只完成一次', () => {
-  const start = 1_800_000_000_000;
-  const p = newPlayer(start, false);
-  p.activeMission = {
-    id: 'shrek-1',
-    name: '海神湖巡夜',
-    category: '史莱克学院任务',
-    endsAt: start + 20_000,
-    done: false,
-  };
-
-  const events: GameEvent[] = [];
-  checkMission(p, start + 20_000, events);
-  assert.equal(p.activeMission?.done, true);
-  assert.equal(events.filter((e) => e.kind === 'notify').length, 1);
-
-  // 再来一次不应重复通知
-  const again: GameEvent[] = [];
-  checkMission(p, start + 40_000, again);
-  assert.equal(again.length, 0);
-});
-
-/* ============================ 24 小时封顶 ============================ */
-
-test('离线超过 24 小时只补算 24 小时', () => {
-  const start = 1_800_000_000_000;
-  const p = newPlayer(start, true);
-  const farFuture = start + 48 * 60 * 60 * 1000;
-
-  const result = settle(p, farFuture, seededRng(11));
-  assert.equal(p.stats.cultivateSeconds, MAX_STEPS * TICK_SECONDS);
-  assert.ok(
-    result.events.some((e) => e.kind === 'notify' && e.text.includes('24 小时')),
-    '应提示只补算了 24 小时',
-  );
 });

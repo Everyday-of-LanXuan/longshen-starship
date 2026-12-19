@@ -1,205 +1,180 @@
 /**
- * 游戏数据表。
- *
- * 全部数值逐字搬自 Node 版 server.js，任何调整都算改变游戏平衡。
+ * 数值层：所有等级、区域、传送、委托、掉落与冷却常量只在这里。
+ * 改平衡先改本文件并同步测试，不要在 handler 或前端里写数字。
  */
+import type { ActionKey, RegionKey, RegionView, TeleportView } from '../contract.ts';
 
-import type { MissionDef } from '../contract.ts';
+/* ------------------------------ 等级 ------------------------------ */
 
-export interface RankDef {
-  readonly name: string;
-  /** 升入下一阶所需的经验；最高阶为 0。 */
-  readonly need: number;
+export const TITLES = [
+  '魂士', '魂师', '大魂师', '魂尊', '魂宗',
+  '魂王', '魂帝', '魂圣', '魂斗罗', '封号斗罗',
+] as const;
+
+export const MAX_LEVEL = 100;
+
+export function titleOf(level: number): string {
+  if (level >= MAX_LEVEL) return '神级';
+  const index = Math.floor((Math.max(1, level) - 1) / 10);
+  return TITLES[index] ?? TITLES[0];
 }
 
-export const SOUL_RANKS: readonly RankDef[] = [
-  { name: '魂士', need: 120 },
-  { name: '魂师', need: 200 },
-  { name: '大魂师', need: 300 },
-  { name: '魂尊', need: 420 },
-  { name: '魂宗', need: 560 },
-  { name: '魂王', need: 720 },
-  { name: '魂帝', need: 900 },
-  { name: '魂圣', need: 1100 },
-  { name: '魂斗罗', need: 1320 },
-  { name: '封号斗罗', need: 1560 },
-  { name: '极限斗罗', need: 1820 },
-  { name: '神级', need: 0 },
-];
-
-export const SPIRIT_RANKS: readonly RankDef[] = [
-  { name: '灵初境', need: 100 },
-  { name: '灵海境', need: 180 },
-  { name: '灵渊境', need: 280 },
-  { name: '灵域境', need: 400 },
-  { name: '灵虚境', need: 540 },
-  { name: '神元境', need: 0 },
-];
-
-export const MAX_SOUL_RANK = SOUL_RANKS.length - 1;
-export const MAX_SPIRIT_RANK = SPIRIT_RANKS.length - 1;
-
-export const MISSIONS: readonly MissionDef[] = [
-  {
-    id: 'shrek-1',
-    category: '史莱克学院任务',
-    scene: '史莱克海神阁',
-    name: '海神湖巡夜',
-    desc: '沿湖巡视，借海神湖的水汽稳固魂力根基。',
-    seconds: 20,
-    soulReq: 0,
-    spiritReq: 0,
-    tier: 1,
-    rewards: { crystals: 8, boneMats: 2, essence: 0, boneChance: 0.12 },
-  },
-  {
-    id: 'shrek-2',
-    category: '史莱克学院任务',
-    scene: '史莱克海神阁',
-    name: '武魂共鸣课',
-    desc: '在内院导师的注视下，让龙神武魂与魂环重新共鸣。',
-    seconds: 30,
-    soulReq: 1,
-    spiritReq: 0,
-    tier: 1,
-    rewards: { crystals: 12, boneMats: 3, essence: 0, boneChance: 0.18 },
-  },
-  {
-    id: 'shrek-3',
-    category: '史莱克学院任务',
-    scene: '史莱克海神阁',
-    name: '七怪陪练',
-    desc: '与史莱克七怪候选切磋，在实战中打磨魂技。',
-    seconds: 45,
-    soulReq: 2,
-    spiritReq: 1,
-    tier: 2,
-    rewards: { crystals: 18, boneMats: 5, essence: 1, boneChance: 0.3 },
-  },
-  {
-    id: 'tower-1',
-    category: '传灵塔委托',
-    scene: '传灵塔',
-    name: '魂灵安抚',
-    desc: '为传灵塔内躁动的魂灵疏导精神力，换取本源材料。',
-    seconds: 25,
-    soulReq: 1,
-    spiritReq: 0,
-    tier: 1,
-    rewards: { crystals: 10, boneMats: 1, essence: 2, boneChance: 0.08 },
-  },
-  {
-    id: 'tower-2',
-    category: '传灵塔委托',
-    scene: '传灵塔',
-    name: '传灵阵维护',
-    desc: '协助修复传灵阵的节点，让精神力的潮汐重新平稳。',
-    seconds: 40,
-    soulReq: 2,
-    spiritReq: 1,
-    tier: 2,
-    rewards: { crystals: 15, boneMats: 4, essence: 3, boneChance: 0.2 },
-  },
-  {
-    id: 'tower-3',
-    category: '传灵塔委托',
-    scene: '传灵塔',
-    name: '魂骨鉴定',
-    desc: '辨认一批出土魂骨的年份与属性，报酬是一份魂骨材料。',
-    seconds: 55,
-    soulReq: 3,
-    spiritReq: 2,
-    tier: 2,
-    rewards: { crystals: 22, boneMats: 6, essence: 2, boneChance: 0.35 },
-  },
-  {
-    id: 'dragon-1',
-    category: '龙马星系探索',
-    scene: '龙马星系',
-    name: '星舰外围巡航',
-    desc: '驾驶星舰绕过陨石带，记录龙马星系的外围舰路。',
-    seconds: 35,
-    soulReq: 2,
-    spiritReq: 1,
-    tier: 2,
-    rewards: { crystals: 14, boneMats: 4, essence: 1, boneChance: 0.18 },
-  },
-  {
-    id: 'dragon-2',
-    category: '龙马星系探索',
-    scene: '龙马星系',
-    name: '龙马古战场勘察',
-    desc: '深入龙马古战场，寻找残留的魂骨与本源晶石矿脉。',
-    seconds: 60,
-    soulReq: 4,
-    spiritReq: 2,
-    tier: 3,
-    rewards: { crystals: 24, boneMats: 8, essence: 3, boneChance: 0.42 },
-  },
-  {
-    id: 'dragon-3',
-    category: '龙马星系探索',
-    scene: '龙马星系',
-    name: '深渊裂隙取样',
-    desc: '在空间裂隙边缘采集本源样本，危险与收获并存。',
-    seconds: 90,
-    soulReq: 5,
-    spiritReq: 3,
-    tier: 3,
-    rewards: { crystals: 35, boneMats: 12, essence: 5, boneChance: 0.55 },
-  },
-];
-
-export const BONE_SLOTS: readonly string[] = [
-  '头骨',
-  '躯干骨',
-  '左臂骨',
-  '右臂骨',
-  '左腿骨',
-  '右腿骨',
-];
-
-export const BONE_TRAITS: readonly string[] = [
-  '金龙',
-  '银龙',
-  '生命',
-  '毁灭',
-  '空间',
-  '极致之火',
-  '极致之冰',
-];
-
-export interface BoneQualityDef {
-  readonly name: string;
-  readonly color: string;
+export function expNeed(level: number): number {
+  if (level >= MAX_LEVEL) return 0;
+  return Math.floor(90 * Math.pow(1.2, level - 1) + level * 20);
 }
 
-export const BONE_QUALITIES: readonly BoneQualityDef[] = [
-  { name: '千年', color: '#b58cff' },
-  { name: '万年', color: '#6fa8ff' },
-  { name: '十万年', color: '#ff9a8f' },
+/** 每 10 级凝聚一枚魂环。 */
+export const RING_INTERVAL = 10;
+export const RING_BASE_YEAR = 1000;
+export const RING_YEAR_SPREAD = 5000;
+
+/* ------------------------------ 回放 ------------------------------ */
+
+/** 惰性回放必须按整 2 秒步推进，见 CLAUDE.md 铁律 3。 */
+export const SETTLE_STEP_MS = 2000;
+
+/** 每个 2 秒步的修炼收益（未计等级加成）。 */
+export const CULTIVATE_BASE = 6;
+export const CULTIVATE_PER_LEVEL = 0.8;
+/** 每 2 秒的精神力折算，仅用于展示成长节奏。 */
+export const SPIRIT_SHARE = 0;
+
+/* ------------------------------ 操作 ------------------------------ */
+
+export type ActionSpec = {
+  cooldownMs: number;
+  exp: number;
+  expPerLevel: number;
+  crystals: number;
+  crystalsPerLevel: number;
+  /** 行动需要先支付的魂币（如商铺的魂力淬炼）；省略表示免费。 */
+  cost?: number;
+};
+
+export const ACTIONS: Record<Exclude<ActionKey, 'cultivate' | 'boss'>, ActionSpec> = {
+  mission: { cooldownMs: 45_000, exp: 40, expPerLevel: 8, crystals: 25, crystalsPerLevel: 0 },
+  hunt: { cooldownMs: 20_000, exp: 30, expPerLevel: 6, crystals: 12, crystalsPerLevel: 1 },
+  explore: { cooldownMs: 30_000, exp: 25, expPerLevel: 5, crystals: 20, crystalsPerLevel: 3 },
+  rest: { cooldownMs: 0, exp: 0, expPerLevel: 0, crystals: 5, crystalsPerLevel: 0 },
+  arena: { cooldownMs: 60_000, exp: 60, expPerLevel: 10, crystals: 20, crystalsPerLevel: 2 },
+  shop: { cooldownMs: 10_000, exp: 120, expPerLevel: 12, crystals: 0, crystalsPerLevel: 0, cost: 30 },
+};
+
+export const MOVE_BOUNDS = { min: 0.04, max: 0.96 } as const;
+
+/* ------------------------------ 世界 ------------------------------ */
+
+export const REGIONS: readonly RegionView[] = [
+  {
+    key: 'plain', name: '武魂平原', sub: '斗罗城 · 主城', color: '#e8c87e', lv: '安全区',
+    img: '/map/regions/plain.png',
+    desc: '斗罗城坐落在平原中央，武魂广场、任务大厅与拍卖行都在这里。',
+    actions: ['mission', 'rest'],
+    spots: ['斗罗城', '武魂广场', '任务大厅', '拍卖行', '竞技场', '锻造街'],
+  },
+  {
+    key: 'shrek', name: '史莱克城', sub: '学院 · 海神湖 · 唐门 · 斗兽场', color: '#7fd8ff', lv: '20–60',
+    img: '/map/regions/shrek.png',
+    desc: '斗罗星第一大城：西北是史莱克学院与海神阁，海神湖波光潋滟；东北是唐门与传灵塔；东南斗兽场鼓声不息；南街商铺林立，云端之上还有一座天空之城。',
+    actions: ['cultivate', 'mission', 'arena', 'shop'],
+    spots: ['史莱克学院', '海神阁', '海神湖', '唐门', '传灵塔', '斗兽场', '商铺街', '拍卖行', '天空之城', '中央广场'],
+  },
+  {
+    key: 'forest', name: '星斗大森林', sub: '万兽之森', color: '#7dffb0', lv: '10–80',
+    img: '/map/regions/forest.png',
+    desc: '魂兽栖息之地，猎杀魂兽可淬炼魂力，也有机会获得魂环。',
+    actions: ['hunt', 'cultivate'],
+    spots: ['星斗大森林', '生命之湖', '魂兽祭坛', '十年区', '万年区', '核心禁地'],
+  },
+  {
+    key: 'ice', name: '极北冰原', sub: '霜寂之北', color: '#bfefff', lv: '35–55',
+    img: '/map/regions/ice.png',
+    desc: '极光与暴雪之下，雪魂兽成群迁徙，冰层下封存着万年前的残骸。',
+    actions: ['hunt', 'explore'],
+    spots: ['极北冰原', '冰晶洞窟', '雪原营地', '极光台'],
+  },
+  {
+    key: 'sky', name: '天空之城', sub: '浮空之境', color: '#c9b6ff', lv: '70–80',
+    img: '/map/regions/sky.png',
+    desc: '云海之上的浮空城，风元素与遗迹交织，只有强者能登临。',
+    actions: ['explore', 'mission'],
+    spots: ['天空之城', '浮空祭坛', '风之回廊', '雷云之巅'],
+  },
+  {
+    key: 'battle', name: '荒古战场', sub: '万年前的回响', color: '#ffab6b', lv: '自由',
+    img: '/map/regions/battle.png',
+    desc: '自由 PvP 区，魂力紊乱、亡魂不散，掉落翻倍。',
+    actions: ['hunt', 'explore'],
+    spots: ['荒古战场', '断剑峡谷', '魂骨矿脉', '残破要塞'],
+  },
+  {
+    key: 'swamp', name: '幽冥沼泽', sub: '瘴起之地', color: '#b58cff', lv: '30–50',
+    img: '/map/regions/swamp.png',
+    desc: '毒瘴弥漫，古墓与亡者渡口藏在沼泽深处。',
+    actions: ['explore', 'hunt'],
+    spots: ['幽冥沼泽', '毒瘴林', '古墓群', '亡者渡口'],
+  },
+  {
+    key: 'volcano', name: '落日火山', sub: '赤炎之南', color: '#ff8f6a', lv: '40–70',
+    img: '/map/regions/volcano.png',
+    desc: '火山口终年喷发，火属性魂兽与地火精华在此汇聚。',
+    actions: ['hunt', 'explore'],
+    spots: ['落日火山', '熔岩洞', '火灵祭坛', '岩浆瀑布'],
+  },
+  {
+    key: 'sea', name: '海神海域', sub: '潮汐与深蓝', color: '#6fb8ff', lv: '60–80',
+    img: '/map/regions/sea.png',
+    desc: '海神岛残留神念，深海沟中栖息着巨大的海魂兽。',
+    actions: ['explore', 'hunt'],
+    spots: ['海神海域', '海神岛', '深海沟', '沉船遗迹'],
+  },
+  {
+    key: 'abyss', name: '深渊裂隙', sub: '不可回望之底', color: '#ff5f7a', lv: '90+',
+    img: '/map/regions/abyss.png',
+    desc: '深渊气息不断外溢，深渊圣君的投影在此降临。',
+    actions: ['boss', 'explore'],
+    spots: ['深渊裂隙', '地狱路入口', '深渊祭坛', '深渊圣君'],
+  },
 ];
 
-/** 同时可融合的魂骨数量上限（server.js 原值）。 */
-export const MAX_EQUIPPED_BONES = 6;
+export const REGION_BY_KEY: ReadonlyMap<RegionKey, RegionView> = new Map(
+  REGIONS.map((region) => [region.key, region]),
+);
 
-/** 锻造一枚魂骨的材料消耗（server.js 原值）。 */
-export const FORGE_COST_BONE_MATS = 18;
-export const FORGE_COST_CRYSTALS = 10;
-/** 锻造产出的固定品阶档位（server.js 原值）。 */
-export const FORGE_TIER = 2;
+export const TELEPORT: TeleportView = {
+  hubImage: '/map/teleport-hub.png',
+  cost: 50,
+  cooldownSec: 30,
+  order: ['shrek', 'forest', 'ice', 'sky', 'battle', 'swamp', 'volcano', 'sea', 'abyss', 'plain'],
+};
 
-/** 喂养魂灵的消耗与收益（server.js 原值）。 */
-export const FEED_COST_ESSENCE = 2;
-export const FEED_INTIMACY_GAIN = 4;
-export const FEED_SPIRIT_EXP = 30;
+/* ------------------------------ 世界 Boss ------------------------------ */
 
-/** 安抚机制相关数值（server.js 原值）。 */
-export const CALM_COOLDOWN_MS = 12_000;
-export const CALM_BUFF_MS = 25_000;
-export const CALM_TARGET_STABLE_MS = 15_000;
+export const BOSS = {
+  maxHp: 100_000,
+  respawnMs: 30_000,
+  damageBase: 60,
+  damagePerLevel: 12,
+  damageSpread: 40,
+  cooldownMs: 1000,
+  rewardExp: 300,
+  rewardCrystals: 200,
+} as const;
 
-/** 房间聊天记录保留条数（server.js 原值）。 */
-export const CHAT_LIMIT = 100;
-/** 登舰时回放的聊天条数（server.js 原值）。 */
-export const ROOM_CHAT_HISTORY = 40;
+/* ------------------------------ 边界 ------------------------------ */
+
+export const LIMITS = {
+  nameMax: 10,
+  chatMax: 120,
+  chatIntervalMs: 700,
+  chatHistory: 40,
+  storedPlayers: 200,
+} as const;
+
+export const START = {
+  crystals: 120,
+  region: 'plain' as RegionKey,
+  x: 0.5,
+  y: 0.55,
+} as const;
