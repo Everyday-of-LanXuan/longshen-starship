@@ -204,6 +204,9 @@ export const SKILL_BY_ID: ReadonlyMap<SkillId, SkillSpec> = new Map(allSkills.ma
 
 export const MOVE_BOUNDS = { min: 0.04, max: 0.96 } as const;
 
+/** 单次 move 允许的最大格距（格单位）：逐格行走；略大于 1 以容忍浮点误差，同格挪步也算 0。 */
+export const MOVE_MAX_STEPS = 1.0001;
+
 /* ------------------------------ 世界 ------------------------------ */
 
 export const REGIONS: readonly RegionView[] = [

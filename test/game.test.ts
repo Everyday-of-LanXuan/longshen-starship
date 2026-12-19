@@ -414,6 +414,20 @@ test('可行走网格：水域与岩浆阻挡，出生点可走', () => {
   assert.equal(landed.record.y, SPAWNS.volcano.y);
 });
 
+test('移动只能走到相邻格，不能一步瞬移', () => {
+  const plain = createPlayer('蓝轩宇', 'twin', 0);
+  const adjacent = move(plain, 0.5 + 1 / 32, 0.55);
+  assert.equal(adjacent.x, 0.5 + 1 / 32);
+  assert.equal(adjacent.y, 0.55);
+  const nudge = move(plain, 0.51, 0.56);
+  assert.equal(nudge.x, 0.51);
+  const far = move(plain, 0.7, 0.3);
+  assert.equal(far.x, plain.x);
+  assert.equal(far.y, plain.y);
+  const blocked = move(plain, Number.NaN, 0.5);
+  assert.equal(blocked.x, plain.x);
+});
+
 test('武魂被动：金纹修炼、银纹魂币、双生行动魂力', () => {
   const gold = { ...createPlayer('蓝轩宇', 'gold', 1_000), cultivating: true };
   const settled = settle(gold, 1_000 + SETTLE_STEP_MS * 2, lcg(1));

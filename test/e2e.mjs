@@ -112,12 +112,16 @@ try {
   if (chatA.entry.text !== '你好，斗罗世界') throw new Error('聊天内容不对');
   console.log('chat ok');
 
-  // ---------- 4) 移动 → roster 广播（plain 全图可走） ----------
-  a.send({ type: 'move', x: 0.7, y: 0.3 });
+  // ---------- 4) 逐格移动 → roster 广播（plain 全图可走；服务端拒绝跨格瞬移） ----------
+  for (const point of [
+    { x: 0.546875, y: 0.568182 },
+    { x: 0.578125, y: 0.568182 },
+    { x: 0.609375, y: 0.568182 },
+  ]) a.send({ type: 'move', ...point });
   await b.wait(
-    (m) => m.type === 'roster' && m.roster.some((e) => e.name === nameA && Math.abs(e.x - 0.7) < 0.001 && Math.abs(e.y - 0.3) < 0.001),
+    (m) => m.type === 'roster' && m.roster.some((e) => e.name === nameA && Math.abs(e.x - 0.609375) < 0.001 && Math.abs(e.y - 0.568182) < 0.001),
   );
-  console.log('move broadcast ok (0.70, 0.30)');
+  console.log('step move broadcast ok (0.609375, 0.568182)');
 
   // ---------- 5) A 委托拿魂力（twin：exp 52，魂币 +25） ----------
   a.send({ type: 'action', action: 'mission' });
@@ -134,9 +138,12 @@ try {
   if (teleB.self.crystals !== welcomeB.self.crystals - 50) throw new Error('B 传送扣费不对');
   console.log('teleport ok A crystals=%d B crystals=%d', teleA.self.crystals, teleB.self.crystals);
 
-  // 在大森林里挪一步（持久化坐标用）
-  a.send({ type: 'move', x: 0.56, y: 0.72 });
-  await b.wait((m) => m.type === 'roster' && m.roster.some((e) => e.name === nameA && Math.abs(e.x - 0.56) < 0.001 && Math.abs(e.y - 0.72) < 0.001));
+  // 在大森林里逐格挪一步（持久化坐标用）
+  for (const point of [
+    { x: 0.546875, y: 0.568182 },
+    { x: 0.546875, y: 0.613636 },
+  ]) a.send({ type: 'move', ...point });
+  await b.wait((m) => m.type === 'roster' && m.roster.some((e) => e.name === nameA && Math.abs(e.x - 0.546875) < 0.001 && Math.abs(e.y - 0.613636) < 0.001));
 
   // ---------- 7) A 普攻泰坦巨猿：双方收到 boss 广播，带伤害榜 ----------
   a.send({ type: 'action', action: 'boss' });
@@ -192,7 +199,7 @@ try {
   const welcomePwd = await pwd.wait((m) => m.type === 'welcome');
   if (welcomePwd.self.name !== nameA || welcomePwd.self.hero !== 'xuanyu') throw new Error('密码登录后的角色/本命魂师不对');
   if (welcomePwd.self.region !== 'forest' || welcomePwd.self.exp !== 40) throw new Error('密码登录未恢复存档');
-  if (Math.abs(welcomePwd.self.x - 0.56) > 0.001 || Math.abs(welcomePwd.self.y - 0.72) > 0.001) throw new Error('密码登录后坐标未恢复');
+  if (Math.abs(welcomePwd.self.x - 0.546875) > 0.001 || Math.abs(welcomePwd.self.y - 0.613636) > 0.001) throw new Error('密码登录后坐标未恢复');
   console.log('password login ok name=%s hero=%s region=%s exp=%d', welcomePwd.self.name, welcomePwd.self.hero, welcomePwd.self.region, welcomePwd.self.exp);
   pwd.close();
   await sleep(800);
@@ -203,7 +210,7 @@ try {
   const welcome2 = await a2.wait((m) => m.type === 'welcome');
   if (welcome2.self.name !== nameA || welcome2.self.hero !== 'xuanyu') throw new Error('重连角色信息不对');
   if (welcome2.self.region !== 'forest') throw new Error('重连后区域不对');
-  if (Math.abs(welcome2.self.x - 0.56) > 0.001 || Math.abs(welcome2.self.y - 0.72) > 0.001) throw new Error('重连后坐标未恢复');
+  if (Math.abs(welcome2.self.x - 0.546875) > 0.001 || Math.abs(welcome2.self.y - 0.613636) > 0.001) throw new Error('重连后坐标未恢复');
   if (welcome2.self.exp !== 40) throw new Error('重连后魂力未恢复');
   console.log('reconnect ok name=%s region=%s pos=(%s, %s) exp=%d', welcome2.self.name, welcome2.self.region,
     welcome2.self.x.toFixed(2), welcome2.self.y.toFixed(2), welcome2.self.exp);

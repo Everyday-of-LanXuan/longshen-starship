@@ -5,9 +5,11 @@
 import type {
   ActionKey, BossRecord, PlayerRecord, RegionKey, Ring, SkillId, Soul,
 } from '../contract.ts';
+import { WALK_COLS, WALK_ROWS } from '../contract.ts';
 import {
   ACTIONS, BOSSES, BOSS_ENRAGE_DAMAGE_MUL, BOSS_ENRAGE_RATIO, BOSS_FINISH_BONUS,
-  CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL, MAX_OFFLINE_STEPS, MOVE_BOUNDS, REGION_BY_KEY,
+  CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL, MAX_OFFLINE_STEPS, MOVE_BOUNDS,
+  MOVE_MAX_STEPS, REGION_BY_KEY,
   RING_BASE_YEAR, RING_INTERVAL, RING_YEAR_SPREAD, SETTLE_STEP_MS, SKILL_BY_ID, SKILLS,
   SOUL_PASSIVES, SPAWNS, START, TELEPORT, expNeed, heroOf, titleOf,
 } from './game-data.ts';
@@ -94,10 +96,18 @@ export function settle(record: PlayerRecord, now: number, rng: Rng): PlayerRecor
   return { ...current, lastSettleAt: target };
 }
 
+/**
+ * 走路：目标必须在界内、可行走，且与当前位置的格距不超过 1 格（逐格行走，
+ * 防止客户端一步瞬移）。非法输入（NaN / 越界 / 跳格 / 阻挡）原地不动。
+ */
 export function move(record: PlayerRecord, x: number, y: number): PlayerRecord {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return record;
   const nx = clamp(x, MOVE_BOUNDS.min, MOVE_BOUNDS.max);
   const ny = clamp(y, MOVE_BOUNDS.min, MOVE_BOUNDS.max);
   if (!isWalkable(record.region, nx, ny)) return record;
+  const dx = Math.floor(nx * WALK_COLS) - Math.floor(record.x * WALK_COLS);
+  const dy = Math.floor(ny * WALK_ROWS) - Math.floor(record.y * WALK_ROWS);
+  if (Math.hypot(dx, dy) > MOVE_MAX_STEPS) return record;
   return {
     ...record,
     x: nx,
