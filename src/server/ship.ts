@@ -18,7 +18,7 @@ import {
   clampChat, clampName, createPlayer, doAction, hitBoss, makeBoss, move, settle, settleBoss,
   teleport, useSkill,
 } from './game.ts';
-import { BOSSES, LIMITS, MOVE_BOUNDS, REGIONS, TELEPORT } from './game-data.ts';
+import { BOSSES, LIMITS, MOVE_BOUNDS, REGIONS, STALE_AFTER_MS, TELEPORT } from './game-data.ts';
 import { bossState, rosterEntry, selfState, skillViews, soulPassiveView } from './view.ts';
 
 /** 星舰编号清洗：只保留汉字 / 字母 / 数字 / 下划线 / 短横线，≤12 字符，大写。 */
@@ -34,11 +34,19 @@ export type ShipEnv = {
   REGISTRY: DurableObjectNamespace;
 };
 
+/** 存档损坏：按内部错误拒绝操作，不得按新档覆盖。 */
+class CorruptRecordError extends Error {
+  constructor(name: string) {
+    super(`corrupt player record: ${name}`);
+  }
+}
+
 const SHIP_ID_KEY = 'shipId';
 
 const PLAYER_PREFIX = 'player:';
 const CHAT_KEY = 'chat';
 const BOSS_KEY = 'boss';
+const CORRUPT_PREFIX = 'corrupt:';
 
 export class Ship implements DurableObject {
   private readonly state: DurableObjectState;
@@ -76,7 +84,15 @@ export class Ship implements DurableObject {
   private async httpState(url: URL): Promise<Response> {
     const name = clampName(url.searchParams.get('name') ?? '');
     const token = url.searchParams.get('token') ?? '';
-    const record = name ? await this.loadRecord(name) : undefined;
+    let record: PlayerRecord | undefined;
+    try {
+      record = name ? await this.loadRecord(name) : undefined;
+    } catch (error: unknown) {
+      if (error instanceof CorruptRecordError) {
+        return Response.json({ ok: false, error: '存档损坏' }, { status: 500 });
+      }
+      throw error;
+    }
     if (!record) return Response.json({ ok: false, error: '未登舰' }, { status: 404 });
     if (record.token === undefined || record.token !== token) {
       return Response.json({ ok: false, error: '凭证不符' }, { status: 403 });
@@ -196,14 +212,16 @@ export class Ship implements DurableObject {
     this.send(socket, { type: 'error', code, text });
   }
 
+  /**
+   * 读取玩家存档。
+   * - 不存在 / 已清理的陈旧存档 → undefined
+   * - 存档损坏 → 抛错（由上层拒绝登录，绝不按新档覆盖旧数据）。
+   */
   private async loadRecord(name: string): Promise<PlayerRecord | undefined> {
     const raw = await this.state.storage.get<unknown>(`${PLAYER_PREFIX}${name}`);
     if (raw === undefined) return undefined;
     const parsed = PlayerRecordSchema.safeParse(raw);
-    if (!parsed.success) {
-      this.logger.warn('存档损坏，按新档处理: {name}', { name });
-      return undefined;
-    }
+    if (!parsed.success) throw new CorruptRecordError(name);
     return parsed.data;
   }
 
@@ -223,6 +241,36 @@ export class Ship implements DurableObject {
       }
     }
     return records;
+  }
+
+  /** 陈旧清理 + 容量上限：删除 30 天未登录的存档；超出 storedPlayers 时删最久未登录的。 */
+  private async pruneRecords(now: number, keepName: string): Promise<void> {
+    const entries = await this.state.storage.list<unknown>({ prefix: PLAYER_PREFIX });
+    const stale: string[] = [];
+    const alive: { key: string; lastSeenAt: number }[] = [];
+    for (const [key, value] of entries) {
+      const parsed = PlayerRecordSchema.safeParse(value);
+      if (!parsed.success) {
+        if (key === `${PLAYER_PREFIX}${keepName}`) continue; // 本人的坏档留给 login 拒绝，不归档
+        // 其它坏档转存到 corrupt: 归档，避免静默丢数据
+        await this.state.storage.put(`${CORRUPT_PREFIX}${key}`, value);
+        stale.push(key);
+        continue;
+      }
+      if (parsed.data.name === keepName) continue;
+      if (now - parsed.data.lastSeenAt > STALE_AFTER_MS) stale.push(key);
+      else alive.push({ key, lastSeenAt: parsed.data.lastSeenAt });
+    }
+    if (alive.length >= LIMITS.storedPlayers) {
+      alive.sort((a, b) => a.lastSeenAt - b.lastSeenAt);
+      const overflow = alive.length - LIMITS.storedPlayers + 1;
+      for (const item of alive.slice(0, overflow)) stale.push(item.key);
+    }
+    if (stale.length > 0) {
+      // 逐条删除：storage.delete(string[]) 在部分本地实现里把数组当键名
+      for (const key of stale) await this.state.storage.delete(key);
+      this.logger.info('清理陈旧存档 {count} 条', { count: stale.length });
+    }
   }
 
   private async loadChat(): Promise<ChatEntry[]> {
@@ -281,7 +329,7 @@ export class Ship implements DurableObject {
       if (message.type !== 'login') {
         return this.error(socket, 'NOT_LOGGED_IN', '尚未登录。');
       }
-      return this.login(socket, message.name, message.soul, now, message.token, message.password);
+      return this.login(socket, message.name, message.soul, now, rng, message.token, message.password);
     }
 
     switch (message.type) {
@@ -305,6 +353,7 @@ export class Ship implements DurableObject {
     rawName: string,
     soul: PlayerRecord['soul'],
     now: number,
+    rng: () => number,
     token?: string,
     password?: string,
   ) {
@@ -312,7 +361,15 @@ export class Ship implements DurableObject {
     if (!name) return this.error(socket, 'BAD_INPUT', '请输入账号。');
     if (this.onlineNames().has(name)) return this.error(socket, 'NAME_TAKEN', '该账号已在线，请稍后再试。');
 
-    const existing = await this.loadRecord(name);
+    await this.pruneRecords(now, name);
+    let existing: PlayerRecord | undefined;
+    try {
+      existing = await this.loadRecord(name);
+    } catch (error: unknown) {
+      if (!(error instanceof CorruptRecordError)) throw error;
+      this.logger.error('存档损坏，拒绝登录: {name}', { name });
+      return this.error(socket, 'BAD_INPUT', '存档数据异常，请联系管理员处理。');
+    }
     let record: PlayerRecord;
     if (existing) {
       const passwordSalt = existing.passwordSalt;
@@ -357,7 +414,7 @@ export class Ship implements DurableObject {
         passwordHash: digest.hash,
       };
     }
-    if (existing) record = settle(record, now, Math.random);
+    if (existing) record = settle(record, now, rng);
     const sessionToken = existing?.token ?? crypto.randomUUID();
     record = { ...record, token: sessionToken, lastSeenAt: now };
 
@@ -391,6 +448,21 @@ export class Ship implements DurableObject {
     this.logger.info('登舰 {name}', { name });
   }
 
+  private async safeLoad(socket: WebSocket, name: string): Promise<PlayerRecord | undefined> {
+    try {
+      const record = await this.loadRecord(name);
+      if (!record) this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+      return record;
+    } catch (error: unknown) {
+      if (error instanceof CorruptRecordError) {
+        this.logger.error('存档损坏，拒绝操作: {name}', { name });
+        this.error(socket, 'BAD_INPUT', '存档数据异常，请联系管理员处理。');
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
   private async onMove(
     socket: WebSocket,
     name: string,
@@ -399,8 +471,8 @@ export class Ship implements DurableObject {
     now: number,
     rng: () => number,
   ): Promise<void> {
-    const existing = await this.loadRecord(name);
-    if (!existing) return this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+    const existing = await this.safeLoad(socket, name);
+    if (!existing) return;
     const next = move(settle(existing, now, rng), x, y);
     await this.saveRecord(next);
     await this.broadcastRoster();
@@ -435,8 +507,8 @@ export class Ship implements DurableObject {
     now: number,
     rng: () => number,
   ): Promise<void> {
-    const existing = await this.loadRecord(name);
-    if (!existing) return this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+    const existing = await this.safeLoad(socket, name);
+    if (!existing) return;
     const settled = settle(existing, now, rng);
 
     if (action === 'boss') {
@@ -461,8 +533,8 @@ export class Ship implements DurableObject {
     now: number,
     rng: () => number,
   ): Promise<void> {
-    const existing = await this.loadRecord(name);
-    if (!existing) return this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+    const existing = await this.safeLoad(socket, name);
+    if (!existing) return;
     const settled = settle(existing, now, rng);
     await this.bossStrike(socket, name, settled, now, (record, boss) => useSkill(record, skill, boss, now, rng));
   }
@@ -514,8 +586,8 @@ export class Ship implements DurableObject {
     const target = RegionKeySchema.safeParse(region);
     if (!target.success) return this.error(socket, 'BAD_INPUT', '未知区域。');
 
-    const existing = await this.loadRecord(name);
-    if (!existing) return this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+    const existing = await this.safeLoad(socket, name);
+    if (!existing) return;
     const settled = settle(existing, now, rng);
     const outcome = teleport(settled, target.data, now);
     if (outcome.code) {
@@ -533,9 +605,14 @@ export class Ship implements DurableObject {
     if (!connection) return;
     // 同一账号多连接（重连窗口内新旧并存）时，仍有其它在线连接就不算离线
     if (this.onlineNames(socket).has(connection.name)) return;
-    const record = await this.loadRecord(connection.name);
-    if (record) {
-      await this.saveRecord({ ...record, lastSeenAt: Date.now() });
+    try {
+      const record = await this.loadRecord(connection.name);
+      if (record) {
+        await this.saveRecord({ ...record, lastSeenAt: Date.now() });
+      }
+    } catch (error: unknown) {
+      if (!(error instanceof CorruptRecordError)) throw error;
+      this.logger.error('存档损坏，跳过断开回写: {name}', { name: connection.name });
     }
     await this.notifyRegistry('leave');
     await this.broadcastRoster();

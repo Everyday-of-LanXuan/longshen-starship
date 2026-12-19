@@ -407,7 +407,12 @@ export const LIMITS = {
   chatIntervalMs: 700,
   chatHistory: 40,
   storedPlayers: 200,
+  maxMessageBytes: 8192,
+  loginAttemptsPerMinute: 10,
 } as const;
+
+/** 超过 30 天未登录的玩家在下次登录时清理（stale cleanup）。 */
+export const STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const START = {
   crystals: 120,
