@@ -2,7 +2,7 @@
  * 数值层：所有等级、区域、传送、委托、掉落与冷却常量只在这里。
  * 改平衡先改本文件并同步测试，不要在 handler 或前端里写数字。
  */
-import type { ActionKey, RegionKey, RegionView, TeleportView } from '../contract.ts';
+import type { ActionKey, RegionKey, RegionView, Soul, TeleportView } from '../contract.ts';
 
 /* ------------------------------ 等级 ------------------------------ */
 
@@ -56,9 +56,39 @@ export const ACTIONS: Record<Exclude<ActionKey, 'cultivate' | 'boss'>, ActionSpe
   mission: { cooldownMs: 45_000, exp: 40, expPerLevel: 8, crystals: 25, crystalsPerLevel: 0 },
   hunt: { cooldownMs: 20_000, exp: 30, expPerLevel: 6, crystals: 12, crystalsPerLevel: 1 },
   explore: { cooldownMs: 30_000, exp: 25, expPerLevel: 5, crystals: 20, crystalsPerLevel: 3 },
-  rest: { cooldownMs: 0, exp: 0, expPerLevel: 0, crystals: 5, crystalsPerLevel: 0 },
+  rest: { cooldownMs: 30_000, exp: 0, expPerLevel: 0, crystals: 5, crystalsPerLevel: 0 },
   arena: { cooldownMs: 60_000, exp: 60, expPerLevel: 10, crystals: 20, crystalsPerLevel: 2 },
   shop: { cooldownMs: 10_000, exp: 120, expPerLevel: 12, crystals: 0, crystalsPerLevel: 0, cost: 30 },
+};
+
+/** 武魂被动：只作用在对应收益上；缺省倍率视为 1。 */
+export type SoulPassiveSpec = {
+  label: string;
+  desc: string;
+  /** 静心修炼（settle 每 2 秒步）的魂力倍率 */
+  cultivateExpMul?: number;
+  /** 行动与 Boss 魂力奖励的倍率 */
+  actionExpMul?: number;
+  /** 魂币奖励的倍率 */
+  crystalMul?: number;
+};
+
+export const SOUL_PASSIVES: Record<Soul, SoulPassiveSpec> = {
+  gold: {
+    label: '金纹 · 生生不息',
+    desc: '静心修炼的魂力收益 +10%。',
+    cultivateExpMul: 1.1,
+  },
+  silver: {
+    label: '银纹 · 聚财',
+    desc: '所有魂币奖励 +20%。',
+    crystalMul: 1.2,
+  },
+  twin: {
+    label: '双生 · 共鸣',
+    desc: '委托、猎杀、探索、斗兽场与 Boss 的魂力收益 +8%。',
+    actionExpMul: 1.08,
+  },
 };
 
 export const MOVE_BOUNDS = { min: 0.04, max: 0.96 } as const;
@@ -67,70 +97,70 @@ export const MOVE_BOUNDS = { min: 0.04, max: 0.96 } as const;
 
 export const REGIONS: readonly RegionView[] = [
   {
-    key: 'plain', name: '武魂平原', sub: '斗罗城 · 主城', color: '#e8c87e', lv: '安全区',
+    key: 'plain', name: '武魂平原', sub: '斗罗城 · 主城', color: '#e8c87e', lv: '安全区', minLevel: 1,
     img: '/map/regions/plain.png',
     desc: '斗罗城坐落在平原中央，武魂广场、任务大厅与拍卖行都在这里。',
     actions: ['mission', 'rest', 'boss'],
     spots: ['斗罗城', '武魂广场', '任务大厅', '拍卖行', '竞技场', '锻造街'],
   },
   {
-    key: 'shrek', name: '史莱克城', sub: '学院 · 海神湖 · 唐门 · 斗兽场', color: '#7fd8ff', lv: '20–60',
+    key: 'shrek', name: '史莱克城', sub: '学院 · 海神湖 · 唐门 · 斗兽场', color: '#7fd8ff', lv: '3 级起', minLevel: 3,
     img: '/map/regions/shrek.png',
     desc: '斗罗星第一大城：西北是史莱克学院与海神阁，海神湖波光潋滟；东北是唐门与传灵塔；东南斗兽场鼓声不息；南街商铺林立，云端之上还有一座天空之城。',
     actions: ['cultivate', 'mission', 'arena', 'shop', 'boss'],
     spots: ['史莱克学院', '海神阁', '海神湖', '唐门', '传灵塔', '斗兽场', '商铺街', '拍卖行', '天空之城', '中央广场'],
   },
   {
-    key: 'forest', name: '星斗大森林', sub: '万兽之森', color: '#7dffb0', lv: '10–80',
+    key: 'forest', name: '星斗大森林', sub: '万兽之森', color: '#7dffb0', lv: '1 级起', minLevel: 1,
     img: '/map/regions/forest.png',
     desc: '魂兽栖息之地，猎杀魂兽可淬炼魂力，也有机会获得魂环。',
     actions: ['hunt', 'cultivate', 'boss'],
     spots: ['星斗大森林', '生命之湖', '魂兽祭坛', '十年区', '万年区', '核心禁地'],
   },
   {
-    key: 'ice', name: '极北冰原', sub: '霜寂之北', color: '#bfefff', lv: '35–55',
+    key: 'ice', name: '极北冰原', sub: '霜寂之北', color: '#bfefff', lv: '6 级起', minLevel: 6,
     img: '/map/regions/ice.png',
     desc: '极光与暴雪之下，雪魂兽成群迁徙，冰层下封存着万年前的残骸。',
     actions: ['hunt', 'explore', 'boss'],
     spots: ['极北冰原', '冰晶洞窟', '雪原营地', '极光台'],
   },
   {
-    key: 'sky', name: '天空之城', sub: '浮空之境', color: '#c9b6ff', lv: '70–80',
+    key: 'sky', name: '天空之城', sub: '浮空之境', color: '#c9b6ff', lv: '10 级起', minLevel: 10,
     img: '/map/regions/sky.png',
     desc: '云海之上的浮空城，风元素与遗迹交织，只有强者能登临。',
     actions: ['explore', 'mission', 'boss'],
     spots: ['天空之城', '浮空祭坛', '风之回廊', '雷云之巅'],
   },
   {
-    key: 'battle', name: '荒古战场', sub: '万年前的回响', color: '#ffab6b', lv: '自由',
+    key: 'battle', name: '荒古战场', sub: '万年前的回响', color: '#ffab6b', lv: '4 级起', minLevel: 4,
     img: '/map/regions/battle.png',
     desc: '自由 PvP 区，魂力紊乱、亡魂不散，掉落翻倍。',
     actions: ['hunt', 'explore', 'boss'],
     spots: ['荒古战场', '断剑峡谷', '魂骨矿脉', '残破要塞'],
   },
   {
-    key: 'swamp', name: '幽冥沼泽', sub: '瘴起之地', color: '#b58cff', lv: '30–50',
+    key: 'swamp', name: '幽冥沼泽', sub: '瘴起之地', color: '#b58cff', lv: '5 级起', minLevel: 5,
     img: '/map/regions/swamp.png',
     desc: '毒瘴弥漫，古墓与亡者渡口藏在沼泽深处。',
     actions: ['explore', 'hunt', 'boss'],
     spots: ['幽冥沼泽', '毒瘴林', '古墓群', '亡者渡口'],
   },
   {
-    key: 'volcano', name: '落日火山', sub: '赤炎之南', color: '#ff8f6a', lv: '40–70',
+    key: 'volcano', name: '落日火山', sub: '赤炎之南', color: '#ff8f6a', lv: '7 级起', minLevel: 7,
     img: '/map/regions/volcano.png',
     desc: '火山口终年喷发，火属性魂兽与地火精华在此汇聚。',
     actions: ['hunt', 'explore', 'boss'],
     spots: ['落日火山', '熔岩洞', '火灵祭坛', '岩浆瀑布'],
   },
   {
-    key: 'sea', name: '海神海域', sub: '潮汐与深蓝', color: '#6fb8ff', lv: '60–80',
+    key: 'sea', name: '海神海域', sub: '潮汐与深蓝', color: '#6fb8ff', lv: '8 级起', minLevel: 8,
     img: '/map/regions/sea.png',
     desc: '海神岛残留神念，深海沟中栖息着巨大的海魂兽。',
     actions: ['explore', 'hunt', 'boss'],
     spots: ['海神海域', '海神岛', '深海沟', '沉船遗迹'],
   },
   {
-    key: 'abyss', name: '深渊裂隙', sub: '不可回望之底', color: '#ff5f7a', lv: '90+',
+    key: 'abyss', name: '深渊裂隙', sub: '不可回望之底', color: '#ff5f7a', lv: '12 级起', minLevel: 12,
     img: '/map/regions/abyss.png',
     desc: '深渊气息不断外溢，深渊圣君的投影在此降临。',
     actions: ['boss', 'explore'],

@@ -49,6 +49,7 @@ button { font-family: inherit; cursor: pointer; }
 .souls { display: flex; gap: 8px; margin-top: 6px; }
 .souls button { flex: 1; padding: 9px 4px; background: #0a101c; border: 1px solid rgba(120, 150, 190, 0.28); color: var(--dim); font-size: 12px; }
 .souls button.on { border-color: var(--gold); color: var(--gold); background: rgba(232, 200, 126, 0.08); }
+.soulhint { margin: 8px 0 0; min-height: 16px; font-size: 11px; color: #8fa6c8; line-height: 1.7; }
 #enter { width: 100%; margin-top: 22px; padding: 12px; background: linear-gradient(180deg, #e8c87e, #c9a45e); border: 0; color: #1a1308; font-size: 14px; letter-spacing: 6px; }
 #enter:disabled { opacity: 0.5; cursor: default; }
 .tip { margin: 14px 0 0; font-size: 11px; color: #c46a6a; min-height: 16px; }
@@ -68,6 +69,7 @@ header .badge { font-size: 11px; color: var(--dim); border: 1px solid rgba(120, 
 .expwrap i { position: absolute; inset: 0; width: 0; background: linear-gradient(90deg, #7fd8ff, #e8c87e); transition: width 0.3s; }
 .expwrap span { position: absolute; right: 4px; top: -15px; font-size: 10px; color: var(--dim); }
 .stat { font-size: 12px; color: var(--gold); }
+.soulpassive { font-size: 11px; color: #8fa6c8; letter-spacing: 1px; border-bottom: 1px dashed rgba(120, 150, 190, 0.4); cursor: help; white-space: nowrap; }
 .spacer { flex: 1; }
 
 main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
@@ -104,6 +106,8 @@ aside { border-left: 1px solid var(--line); background: linear-gradient(180deg, 
 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .acts button { padding: 10px 6px; background: #0f1a2b; border: 1px solid rgba(120, 150, 190, 0.25); color: #cfe0f5; font-size: 12px; }
 .acts button:hover { border-color: var(--gold-dim); color: var(--gold); }
+.acts button:disabled { opacity: 0.42; cursor: default; border-color: rgba(120, 150, 190, 0.16); }
+.acts button:disabled:hover { color: #cfe0f5; border-color: rgba(120, 150, 190, 0.16); }
 .acts button.tp { grid-column: 1 / -1; background: linear-gradient(180deg, rgba(232, 200, 126, 0.14), rgba(232, 200, 126, 0.05)); border-color: rgba(232, 200, 126, 0.45); color: var(--gold); letter-spacing: 2px; }
 #bossbar { margin-top: 10px; border: 1px solid rgba(255, 110, 140, 0.28); background: linear-gradient(180deg, rgba(60, 16, 30, 0.45), rgba(18, 8, 16, 0.6)); padding: 10px; }
 #bossbar[hidden] { display: none; }

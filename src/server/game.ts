@@ -8,7 +8,7 @@ import type {
 import {
   ACTIONS, BOSSES, CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL,
   MOVE_BOUNDS, REGION_BY_KEY, RING_BASE_YEAR, RING_INTERVAL, RING_YEAR_SPREAD,
-  SETTLE_STEP_MS, START, TELEPORT, expNeed, titleOf,
+  SETTLE_STEP_MS, SOUL_PASSIVES, START, TELEPORT, expNeed, titleOf,
 } from './game-data.ts';
 
 export type Rng = () => number;
@@ -83,7 +83,8 @@ export function settle(record: PlayerRecord, now: number, rng: Rng): PlayerRecor
   while (cursor + SETTLE_STEP_MS <= now) {
     cursor += SETTLE_STEP_MS;
     if (!current.cultivating) continue;
-    const gain = CULTIVATE_BASE + current.level * CULTIVATE_PER_LEVEL;
+    const gain = (CULTIVATE_BASE + current.level * CULTIVATE_PER_LEVEL)
+      * (SOUL_PASSIVES[current.soul].cultivateExpMul ?? 1);
     current = addSoulExp(current, gain, rng);
   }
 
@@ -120,7 +121,7 @@ export function toggleCultivate(record: PlayerRecord): Outcome {
 export function doAction(record: PlayerRecord, action: ActionKey, now: number, rng: Rng): Outcome {
   if (action === 'cultivate') return toggleCultivate(record);
   if (action === 'boss') {
-    return { record, code: 'NOT_HERE', notice: { level: 'danger', text: '深渊圣君只会在深渊裂隙现身。' } };
+    return { record, code: 'NOT_HERE', notice: { level: 'danger', text: '请直接挑战当前区域的世界 Boss。' } };
   }
   if (!hasAction(record.region, action)) {
     return { record, code: 'REGION_LOCKED', notice: { level: 'danger', text: '此区域无法执行该行动。' } };
@@ -146,8 +147,9 @@ export function doAction(record: PlayerRecord, action: ActionKey, now: number, r
     };
   }
 
-  const exp = spec.exp + record.level * spec.expPerLevel;
-  const crystals = spec.crystals + record.level * spec.crystalsPerLevel - cost;
+  const passive = SOUL_PASSIVES[record.soul];
+  const exp = Math.round((spec.exp + record.level * spec.expPerLevel) * (passive.actionExpMul ?? 1));
+  const crystals = Math.round((spec.crystals + record.level * spec.crystalsPerLevel) * (passive.crystalMul ?? 1)) - cost;
   let next = addSoulExp(record, exp, rng);
   next = {
     ...next,
@@ -178,6 +180,17 @@ export function teleport(record: PlayerRecord, region: RegionKey, now: number): 
   if (record.region === region) {
     return { record, notice: { level: 'info', text: '你已在此区域。' } };
   }
+  const target = REGION_BY_KEY.get(region);
+  if (target && record.level < target.minLevel) {
+    return {
+      record,
+      code: 'NEED_LEVEL',
+      notice: {
+        level: 'danger',
+        text: `「${target.name}」需达到 ${target.minLevel} 级才能进入（当前 ${record.level} 级）。`,
+      },
+    };
+  }
   const readyAt = record.cooldowns['teleport'] ?? 0;
   if (readyAt > now) {
     const seconds = Math.ceil((readyAt - now) / 1000);
@@ -191,7 +204,6 @@ export function teleport(record: PlayerRecord, region: RegionKey, now: number): 
     };
   }
 
-  const target = REGION_BY_KEY.get(region);
   return {
     record: {
       ...record,
@@ -261,10 +273,13 @@ export function hitBoss(
     stats: { ...record.stats, bossHits: record.stats.bossHits + 1 },
   };
 
+  const passive = SOUL_PASSIVES[record.soul];
+  const rewardExp = Math.round(spec.rewardExp * (passive.actionExpMul ?? 1));
+  const rewardCrystals = Math.round(spec.rewardCrystals * (passive.crystalMul ?? 1));
   if (dead) {
     nextRecord = addSoulExp(
-      { ...nextRecord, crystals: nextRecord.crystals + spec.rewardCrystals },
-      spec.rewardExp,
+      { ...nextRecord, crystals: nextRecord.crystals + rewardCrystals },
+      rewardExp,
       rng,
     );
   }
@@ -273,7 +288,7 @@ export function hitBoss(
     record: nextRecord,
     boss: nextBoss,
     notice: dead
-      ? { level: 'success', text: `你击退了${spec.name}，魂币 +${spec.rewardCrystals}。` }
+      ? { level: 'success', text: `你击退了${spec.name}，魂币 +${rewardCrystals}。` }
       : { level: 'info', text: `对${spec.name}造成 ${damage} 点伤害。` },
   };
 }

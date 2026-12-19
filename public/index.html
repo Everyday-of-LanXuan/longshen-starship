@@ -15,10 +15,11 @@
       <input id="name" maxlength="10" autocomplete="off" placeholder="输入你的名字" />
       <label>武魂</label>
       <div class="souls" id="souls">
-        <button type="button" data-soul="gold" class="on">金纹蓝银草</button>
-        <button type="button" data-soul="silver">银纹蓝银草</button>
-        <button type="button" data-soul="twin">双生</button>
+        <button type="button" data-soul="gold" data-hint="金纹 · 生生不息：静心修炼收益更高" class="on">金纹蓝银草</button>
+        <button type="button" data-soul="silver" data-hint="银纹 · 聚财：魂币奖励更多">银纹蓝银草</button>
+        <button type="button" data-soul="twin" data-hint="双生 · 共鸣：行动与 Boss 魂力收益更高">双生</button>
       </div>
+      <p class="soulhint" id="soulhint">金纹 · 生生不息：静心修炼收益更高</p>
       <button type="button" id="enter">进 入 斗 罗 世 界</button>
       <p class="tip" id="tip"></p>
       <p class="foot">非商业同人作品 · 原著《斗罗大陆IV 终极斗罗》© 唐家三少</p>
@@ -37,6 +38,7 @@
       </span>
       <span class="stat">魂币 <b id="crystals">0</b></span>
       <span class="stat">魂环 <b id="rings">0</b></span>
+      <span class="soulpassive" id="soulpassive" title=""></span>
       <span class="spacer"></span>
     </header>
 

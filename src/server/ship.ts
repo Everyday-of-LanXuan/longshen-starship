@@ -17,7 +17,7 @@ import {
   settle, settleBoss, teleport,
 } from './game.ts';
 import { LIMITS, REGIONS, TELEPORT } from './game-data.ts';
-import { bossState, rosterEntry, selfState } from './view.ts';
+import { bossState, rosterEntry, selfState, soulPassiveView } from './view.ts';
 
 export type ShipEnv = {
   SHIPS: DurableObjectNamespace;
@@ -163,7 +163,7 @@ export class Ship implements DurableObject {
       if (message.type !== 'login') {
         return this.error(socket, 'NOT_LOGGED_IN', '尚未登录。');
       }
-      return this.login(socket, message.name, message.soul, now);
+      return this.login(socket, message.name, message.soul, now, message.token);
     }
 
     switch (message.type) {
@@ -180,15 +180,29 @@ export class Ship implements DurableObject {
     }
   }
 
-  private async login(socket: WebSocket, rawName: string, soul: PlayerRecord['soul'], now: number) {
+  private async login(
+    socket: WebSocket,
+    rawName: string,
+    soul: PlayerRecord['soul'],
+    now: number,
+    token?: string,
+  ) {
     const name = clampName(rawName);
     if (!name) return this.error(socket, 'BAD_INPUT', '请输入魂师名讳。');
     if (this.sessions.has(name)) return this.error(socket, 'NAME_TAKEN', '该名讳已被使用。');
 
     const existing = await this.loadRecord(name);
+    if (existing?.token !== undefined && existing.token !== token) {
+      return this.error(
+        socket,
+        'BAD_TOKEN',
+        '该名讳已有存档，请使用原设备继续游戏，或换一个名讳。',
+      );
+    }
     let record = existing ?? createPlayer(name, soul, now);
     if (existing) record = settle(record, now, Math.random);
-    record = { ...record, lastSeenAt: now };
+    const sessionToken = existing?.token ?? crypto.randomUUID();
+    record = { ...record, token: sessionToken, lastSeenAt: now };
 
     await this.saveRecord(record);
     socket.serializeAttachment({ name, lastChatAt: 0 });
@@ -204,6 +218,8 @@ export class Ship implements DurableObject {
     this.send(socket, {
       type: 'welcome',
       self: selfState(record, now),
+      token: sessionToken,
+      soulPassive: soulPassiveView(record.soul),
       regions: [...REGIONS],
       teleport: TELEPORT,
       roster,

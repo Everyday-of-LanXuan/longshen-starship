@@ -21,7 +21,7 @@ export type ActionKey = z.infer<typeof ActionKeySchema>;
 
 export const ErrorCodeSchema = z.enum([
   'BAD_INPUT', 'NOT_LOGGED_IN', 'NAME_TAKEN', 'CHAT_TOO_FAST', 'COOLDOWN',
-  'NO_CRYSTALS', 'REGION_LOCKED', 'NEED_LEVEL', 'NOT_HERE', 'ALREADY_DONE',
+  'NO_CRYSTALS', 'REGION_LOCKED', 'NEED_LEVEL', 'NOT_HERE', 'ALREADY_DONE', 'BAD_TOKEN',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
@@ -42,6 +42,7 @@ export const PlayerStatsSchema = z.object({
 
 export const PlayerRecordSchema = z.object({
   name: z.string(),
+  token: z.string().optional().describe('登录令牌；旧存档没有此字段时首次登录补发'),
   soul: SoulSchema,
   level: z.number().int().min(1).max(100),
   exp: z.number().nonnegative(),
@@ -89,6 +90,7 @@ export const RegionViewSchema = z.object({
   sub: z.string(),
   color: z.string(),
   lv: z.string(),
+  minLevel: z.number().int().min(1).describe('可以传送进入该区域的最低等级'),
   img: z.string(),
   desc: z.string(),
   actions: z.array(ActionKeySchema),
@@ -142,10 +144,28 @@ export const BossStateSchema = z.object({
 });
 export type BossState = z.infer<typeof BossStateSchema>;
 
+/** 武魂被动的展示信息（具体倍率只在 game-data 的 SOUL_PASSIVES 里）。 */
+export const SoulPassiveSchema = z.object({
+  label: z.string(),
+  desc: z.string(),
+});
+export type SoulPassive = z.infer<typeof SoulPassiveSchema>;
+
+/** 浏览器 localStorage 里保存的登录凭据（自动重连 / 下次打开自动登录）。 */
+export const StoredSessionSchema = z.object({
+  name: z.string(),
+  soul: SoulSchema,
+  token: z.string(),
+});
+export type StoredSession = z.infer<typeof StoredSessionSchema>;
+
 /* ------------------------------ 协议 ------------------------------ */
 
 export const ClientMessageSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('login'), name: z.string(), soul: SoulSchema }),
+  z.strictObject({
+    type: z.literal('login'), name: z.string(), soul: SoulSchema,
+    token: z.string().optional(),
+  }),
   z.strictObject({ type: z.literal('move'), x: z.number(), y: z.number() }),
   z.strictObject({ type: z.literal('chat'), text: z.string() }),
   z.strictObject({ type: z.literal('action'), action: ActionKeySchema }),
@@ -157,6 +177,8 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('welcome'),
     self: SelfStateSchema,
+    token: z.string().describe('登录令牌：客户端保存用于自动重连'),
+    soulPassive: SoulPassiveSchema,
     regions: z.array(RegionViewSchema),
     teleport: TeleportViewSchema,
     roster: z.array(RosterEntrySchema),

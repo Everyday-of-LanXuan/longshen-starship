@@ -2,8 +2,10 @@
  * 前端入口：渲染与交互。只做契约 + 守卫，不复制业务规则。
  */
 import type {
-  ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, TeleportView,
+  ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, Soul, SoulPassive,
+  StoredSession, TeleportView,
 } from '../contract.ts';
+import { SoulSchema, StoredSessionSchema } from '../contract.ts';
 import { parseServerMessage } from './guards.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -30,11 +32,61 @@ type State = {
   roster: RosterEntry[];
   chat: { name: string; text: string; at: number }[];
   bosses: BossState[];
-  socket?: WebSocket;
+  soulPassive?: SoulPassive;
+  socket?: WebSocket | undefined;
 };
 
 const state: State = { regions: [], roster: [], chat: [], bosses: [] };
-let soul = 'gold';
+let soul: Soul = 'gold';
+
+const SESSION_KEY = 'longshen.session.v1';
+type SessionInfo = { name: string; soul: Soul; token?: string };
+let session: SessionInfo | null = null;
+let reconnectAttempts = 0;
+let reconnectTimer: number | undefined;
+let reconnectStopped = false;
+let socketSerial = 0;
+
+function loadStoredSession(): StoredSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = StoredSessionSchema.safeParse(JSON.parse(raw) as unknown);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredSession(value: StoredSession): void {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(value));
+  } catch {
+    return;
+  }
+}
+
+function clearStoredSession(): void {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    return;
+  }
+}
+
+const actionButtons = new Map<ActionKey, HTMLButtonElement>();
+const cooldownDeadline: Record<string, number> = {};
+
+/** 服务端下发的是「剩余毫秒」，换算成本地到期时间做按钮倒计时。 */
+function syncCooldowns(cooldowns: Record<string, number>): void {
+  for (const key of Object.keys(cooldownDeadline)) delete cooldownDeadline[key];
+  for (const [key, ms] of Object.entries(cooldowns)) cooldownDeadline[key] = Date.now() + ms;
+}
+
+function cooldownLeft(action: string): number {
+  const deadline = cooldownDeadline[action];
+  return deadline === undefined ? 0 : Math.max(0, deadline - Date.now());
+}
 
 /** 十区 Boss 在地图上的落脚点（归一化坐标：祭坛 / 擂台 / 湖心等，按地图取点）。 */
 const BOSS_SPOTS: Record<RegionKey, { x: number; y: number }> = {
@@ -70,8 +122,11 @@ const walkTimers = new Map<string, number>();
 const soulButtons = document.querySelectorAll<HTMLButtonElement>('[data-soul]');
 soulButtons.forEach((button) => {
   button.addEventListener('click', () => {
-    soul = button.dataset.soul ?? 'gold';
+    const picked = SoulSchema.safeParse(button.dataset.soul);
+    if (picked.success) soul = picked.data;
     soulButtons.forEach((item) => item.classList.toggle('on', item === button));
+    const hint = button.dataset.hint;
+    if (hint !== undefined) $('soulhint').textContent = hint;
   });
 });
 
@@ -82,19 +137,40 @@ $('enter').addEventListener('click', () => {
     return;
   }
   ($('enter') as HTMLButtonElement).disabled = true;
-  connect(name);
+  $('tip').textContent = '';
+  reconnectStopped = false;
+  reconnectAttempts = 0;
+  connect({ name, soul });
 });
 
-function connect(name: string): void {
+function scheduleReconnect(): void {
+  if (reconnectTimer !== undefined || reconnectStopped) return;
+  const delay = Math.min(5000, 600 * 2 ** reconnectAttempts);
+  reconnectAttempts += 1;
+  reconnectTimer = window.setTimeout(() => {
+    reconnectTimer = undefined;
+    if (session && !reconnectStopped) connect(session);
+  }, delay);
+}
+
+function connect(sess: SessionInfo): void {
+  session = sess;
+  const serial = ++socketSerial;
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
   const socket = new WebSocket(`${protocol}://${location.host}/ws?ship=01`);
   state.socket = socket;
 
   socket.addEventListener('open', () => {
-    socket.send(JSON.stringify({ type: 'login', name, soul }));
+    socket.send(JSON.stringify({
+      type: 'login',
+      name: sess.name,
+      soul: sess.soul,
+      ...(sess.token === undefined ? {} : { token: sess.token }),
+    }));
   });
   socket.addEventListener('message', (event) => {
     if (typeof event.data !== 'string') return;
+    if (serial !== socketSerial) return;
     let raw: unknown;
     try {
       raw = JSON.parse(event.data);
@@ -105,7 +181,13 @@ function connect(name: string): void {
     if (!message) return;
     handle(message);
   });
-  socket.addEventListener('close', () => toast('与服务器的连接已断开'));
+  socket.addEventListener('close', () => {
+    if (serial !== socketSerial) return;
+    state.socket = undefined;
+    if (reconnectStopped) return;
+    toast('与服务器的连接已断开，正在重连…');
+    scheduleReconnect();
+  });
 }
 
 /* ------------------------------ 消息 ------------------------------ */
@@ -115,19 +197,34 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
   switch (message.type) {
     case 'welcome':
       state.self = message.self;
+      state.soulPassive = message.soulPassive;
       state.regions = message.regions;
       state.teleport = message.teleport;
       state.roster = message.roster;
       state.chat = message.chat;
       state.bosses = message.bosses;
+      session = { name: message.self.name, soul: message.self.soul, token: message.token };
+      saveStoredSession({ name: message.self.name, soul: message.self.soul, token: message.token });
+      reconnectStopped = false;
+      reconnectAttempts = 0;
+      if (reconnectTimer !== undefined) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = undefined;
+      }
+      syncCooldowns(message.self.cooldowns);
       $('login').hidden = true;
       $('app').hidden = false;
+      ($('enter') as HTMLButtonElement).disabled = false;
+      $('tip').textContent = '';
+      $('soulpassive').textContent = message.soulPassive.label;
+      $('soulpassive').title = message.soulPassive.desc;
       renderChatAll();
       render();
       buildHub();
       break;
     case 'state':
       state.self = message.self;
+      syncCooldowns(message.self.cooldowns);
       render();
       break;
     case 'roster':
@@ -154,6 +251,22 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       break;
     case 'error':
       toast(message.text, 'danger');
+      if (message.code === 'BAD_TOKEN' || message.code === 'NAME_TAKEN') {
+        // 登录被拒：停掉自动重连、清掉失效凭据，回到登录界面
+        reconnectStopped = true;
+        if (reconnectTimer !== undefined) {
+          window.clearTimeout(reconnectTimer);
+          reconnectTimer = undefined;
+        }
+        clearStoredSession();
+        session = null;
+        state.socket?.close();
+        state.socket = undefined;
+        $('login').hidden = false;
+        $('app').hidden = true;
+        ($('enter') as HTMLButtonElement).disabled = false;
+        $('tip').textContent = message.text;
+      }
       break;
   }
 }
@@ -179,7 +292,7 @@ function render(): void {
 
   const image = $('zoneimg') as HTMLImageElement;
   if (image.getAttribute('src') !== region.img) image.src = region.img;
-  $('zonelabel').innerHTML = `${esc(region.name)}<small>${esc(region.sub)}</small>`;
+  $('zonelabel').innerHTML = `${esc(region.name)}<small>${esc(region.sub)} · ${esc(region.lv)}</small>`;
   $('rdesc').textContent = region.desc;
   renderSpots(region);
   renderActions(region);
@@ -199,6 +312,29 @@ const ACTION_LABELS: Record<ActionKey, string> = {
   shop: '商铺淬炼',
 };
 
+function actionLabel(action: ActionKey, boss: BossState | undefined): string {
+  if (action === 'boss') return boss ? `挑战${boss.name}` : '挑战世界 Boss';
+  return ACTION_LABELS[action];
+}
+
+/** 按本地倒计时刷新行动按钮：冷却中置灰并显示剩余秒数。 */
+function updateActionButtons(): void {
+  const boss = currentBoss();
+  for (const [action, button] of actionButtons) {
+    const base = actionLabel(action, boss);
+    const left = cooldownLeft(action);
+    if (left > 0) {
+      button.disabled = true;
+      button.textContent = `${base} · ${Math.ceil(left / 1000)}s`;
+      button.title = '冷却中';
+    } else {
+      button.disabled = false;
+      button.textContent = base;
+      button.title = '';
+    }
+  }
+}
+
 function renderSpots(region: RegionView): void {
   const box = $('rspots');
   box.innerHTML = '';
@@ -213,13 +349,16 @@ function renderSpots(region: RegionView): void {
 function renderActions(region: RegionView): void {
   const box = $('acts');
   box.innerHTML = '';
+  actionButtons.clear();
   const boss = currentBoss();
   for (const action of region.actions) {
     const button = document.createElement('button');
-    button.textContent = action === 'boss' && boss ? `挑战${boss.name}` : ACTION_LABELS[action];
+    button.textContent = actionLabel(action, boss);
     button.addEventListener('click', () => send({ type: 'action', action }));
+    actionButtons.set(action, button);
     box.appendChild(button);
   }
+  updateActionButtons();
   const teleport = document.createElement('button');
   teleport.className = 'tp';
   teleport.textContent = '开启万象传送阵';
@@ -393,7 +532,7 @@ function buildHub(): void {
     button.className = 'hot';
     button.style.left = `${50 + Math.cos(angle) * 0.3809 * 100}%`;
     button.style.top = `${50 + Math.sin(angle) * 0.3560 * 100}%`;
-    button.title = region.name;
+    button.title = `${region.name} · ${region.lv}`;
     button.addEventListener('click', () => {
       send({ type: 'teleport', region: key });
       $('hub').classList.remove('on');
@@ -410,7 +549,10 @@ $('hub').addEventListener('click', (event) => {
 /* ------------------------------ 输入 ------------------------------ */
 
 function send(payload: unknown): void {
-  if (!state.socket || state.socket.readyState !== WebSocket.OPEN) return;
+  if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
+    toast('连接已断开，正在重连，请稍候…');
+    return;
+  }
   state.socket.send(JSON.stringify(payload));
 }
 
@@ -437,3 +579,21 @@ function sendChat(): void {
 });
 
 ($('zoneimg') as HTMLImageElement).addEventListener('load', renderMarkers);
+
+window.setInterval(updateActionButtons, 500);
+
+// 页面打开时：有上次的登录凭据就自动恢复会话，否则停在登录界面
+const storedSession = loadStoredSession();
+if (storedSession) {
+  session = storedSession;
+  ($('name') as HTMLInputElement).value = storedSession.name;
+  soul = storedSession.soul;
+  const picked = document.querySelector<HTMLButtonElement>(`[data-soul="${storedSession.soul}"]`);
+  if (picked) {
+    soulButtons.forEach((item) => item.classList.toggle('on', item === picked));
+    const hint = picked.dataset.hint;
+    if (hint !== undefined) $('soulhint').textContent = hint;
+  }
+  $('tip').textContent = '正在恢复上次的魂师身份…';
+  connect(storedSession);
+}

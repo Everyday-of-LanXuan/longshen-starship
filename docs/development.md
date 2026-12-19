@@ -20,14 +20,16 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 
 上行（客户端 → 服务端，`ClientMessageSchema` 严格对象）：
 
-- `{ type: 'login', name, soul }`
+- `{ type: 'login', name, soul, token? }`（`token` 可选：首次登录不需要；重连/再登录时必须带 `welcome` 下发的令牌）
 - `{ type: 'move', x, y }`
 - `{ type: 'chat', text }`
 - `{ type: 'action', action }`（cultivate / mission / hunt / explore / rest / boss / arena / shop）
 - `{ type: 'teleport', region }`
 
-下行：`welcome`、`state`、`roster`、`chat`、`notify`、`boss`、`error`。
+下行：`welcome`（带 `token`、`soulPassive`、`bosses`、`regions`、`self` 等）、`state`、`roster`、`chat`、`notify`、`boss`、`error`。
 前端统一经 `parseServerMessage()` 校验，失败丢弃。
+
+错误码新增 `BAD_TOKEN`：同名存档已设令牌但本次登录令牌不匹配时返回。
 
 ## 结算模型
 
@@ -35,9 +37,26 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 - 升级时 `exp = 0`（丢弃溢出），所以必须按 2 秒步回放，不能一次按大 dt 结算。
 - Boss 重生同样惰性：`settleBoss()` 在交互时判断 `respawnAt`。
 
+## 登录令牌与自动重连
+
+- `PlayerRecord.token`（可选）：首次登录（含旧档首次登录）由 `ship.ts` 用 `crypto.randomUUID()` 补发；`welcome` 顶层返回 `token`。
+- 同名再登录：存档已有 token 时必须带相同 token，否则 `error` 返回 `BAD_TOKEN`（防止离线同名抢档）；同名的在线会话仍返回 `NAME_TAKEN`。
+- 前端把 `{ name, soul, token }` 存入 `localStorage['longshen.session.v1']`（读取经 `StoredSessionSchema.safeParse`）；刷新页面自动登录；socket 断开后按 600ms → 5s 退避自动重连并重发 token；登录被拒时停止重连、清掉本地凭据并回到登录界面。
+- 冷却显示：`self.cooldowns` 是剩余毫秒，前端换算成本地到期时间；每 500ms 刷新行动按钮（冷却中置灰并显示剩余秒数）。前端计时器属于展示层，不参与状态推进。
+
+## 武魂被动与等级门槛
+
+- 武魂被动 `SOUL_PASSIVES`（`src/server/game-data.ts`）：
+  - gold「金纹 · 生生不息」：静心修炼魂力 +10%（`cultivateExpMul`，作用在 `settle()` 的每 2 秒步）；
+  - silver「银纹 · 聚财」：所有魂币奖励 +20%（`crystalMul`，作用在 `doAction()` / `hitBoss()`）；
+  - twin「双生 · 共鸣」：行动与 Boss 魂力 +8%（`actionExpMul`，`doAction()` / `hitBoss()`）。
+  收益四舍五入；展示文案经 `welcome.soulPassive` 下发（`view.ts` 的 `soulPassiveView`，不含倍率），登录页提示为定性文案。
+- 区域门槛：`REGIONS[].minLevel`（`RegionView.minLevel`，1–12）。`teleport()` 先校验等级，不足返回 `NEED_LEVEL` 且不扣费；`lv` 文案同步改为「N 级起」并显示在区域标签里，传送阵热区 `title` 带 `lv`。
+- 休息冷却：`ACTIONS.rest.cooldownMs` 由 0 改为 `30_000`（修掉无限刷魂币的漏洞）；由 `doAction` 的冷却校验与单测守住。
+
 ## 扩展一个区域
 
-1. `src/server/game-data.ts`：在 `REGIONS` 增加条目、`TELEPORT.order` 加入 key；
+1. `src/server/game-data.ts`：在 `REGIONS` 增加条目（含 `minLevel`）、`TELEPORT.order` 加入 key；
 2. `public/map/regions/<key>.png` 放入地图（史莱克城大图由 `tools/map/gen_shrek_city.py` 生成：68×44 格、3 倍输出 3264×2112）；
 3. `src/contract.ts`：`RegionKeySchema` 增加枚举值；
 4. `test/game.test.ts`：补一条区域行动或传送的数值断言。

@@ -60,7 +60,7 @@ test('每 10 级凝聚魂环', () => {
 });
 
 test('传送扣费与冷却', () => {
-  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), level: 10 };
   const now = 10_000;
   const outcome = teleport(base, 'shrek', now);
   assert.equal(outcome.code, undefined);
@@ -70,14 +70,14 @@ test('传送扣费与冷却', () => {
 });
 
 test('魂币不足时拒绝传送', () => {
-  const base = { ...createPlayer('蓝轩宇', 'twin', 0), crystals: 0 };
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), level: 10, crystals: 0 };
   const outcome = teleport(base, 'shrek', 10_000);
   assert.equal(outcome.code, 'NO_CRYSTALS');
   assert.equal(outcome.record.region, 'plain');
 });
 
 test('传送冷却拦截', () => {
-  const base = { ...createPlayer('蓝轩宇', 'twin', 0), cooldowns: { teleport: 20_000 } };
+  const base = { ...createPlayer('蓝轩宇', 'twin', 0), level: 10, cooldowns: { teleport: 20_000 } };
   const outcome = teleport(base, 'shrek', 10_000);
   assert.equal(outcome.code, 'COOLDOWN');
 });
@@ -113,7 +113,7 @@ test('斗兽场试炼：仅史莱克城可用、有冷却并发奖励', () => {
   const rng = lcg(7);
   const first = doAction(base, 'arena', 0, rng);
   assert.equal(first.code, undefined);
-  assert.equal(first.record.exp, 70);
+  assert.equal(first.record.exp, 76); // (60 + 10×1) × 双生 1.08 四舍五入
   assert.equal(first.record.crystals, base.crystals + 22); // 20 + 2×1 级
   assert.equal(first.record.cooldowns['arena'], 60_000);
   const again = doAction(first.record, 'arena', 1_000, rng);
@@ -184,6 +184,46 @@ test('击退 Boss 发奖励并进入重生倒计时', () => {
   assert.equal(outcome.boss.respawnAt, BOSSES.plain.respawnMs);
   assert.equal(outcome.record.crystals, base.crystals + BOSSES.plain.rewardCrystals);
   assert.ok(outcome.notice?.text.includes(BOSSES.plain.name));
+});
+
+test('歇脚有冷却，不能无限刷魂币', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const rng = lcg(9);
+  const first = doAction(base, 'rest', 0, rng);
+  assert.equal(first.code, undefined);
+  assert.equal(first.record.crystals, base.crystals + 5);
+  const spam = doAction(first.record, 'rest', 1_000, rng);
+  assert.equal(spam.code, 'COOLDOWN');
+  const later = doAction(first.record, 'rest', 30_000, rng);
+  assert.equal(later.code, undefined);
+  assert.equal(later.record.crystals, base.crystals + 10);
+});
+
+test('区域等级门槛：等级不足不能传送', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 0);
+  const blocked = teleport(base, 'abyss', 0);
+  assert.equal(blocked.code, 'NEED_LEVEL');
+  assert.equal(blocked.record.region, 'plain');
+  assert.equal(blocked.record.crystals, base.crystals);
+  const high = { ...base, level: 12 };
+  const ok = teleport(high, 'abyss', 0);
+  assert.equal(ok.code, undefined);
+  assert.equal(ok.record.region, 'abyss');
+  assert.equal(REGIONS.find((region) => region.key === 'abyss')?.minLevel, 12);
+});
+
+test('武魂被动：金纹修炼、银纹魂币、双生行动魂力', () => {
+  const gold = { ...createPlayer('蓝轩宇', 'gold', 1_000), cultivating: true };
+  const settled = settle(gold, 1_000 + SETTLE_STEP_MS * 2, lcg(1));
+  assert.ok(Math.abs(settled.exp - (6 + 1 * 0.8) * 1.1 * 2) < 1e-9);
+
+  const silver = createPlayer('蓝轩宇', 'silver', 0);
+  const silverMission = doAction(silver, 'mission', 0, lcg(5));
+  assert.equal(silverMission.record.crystals, silver.crystals + 30); // 25 × 1.2
+
+  const twin = createPlayer('蓝轩宇', 'twin', 0);
+  const twinMission = doAction(twin, 'mission', 0, lcg(5));
+  assert.equal(twinMission.record.exp, Math.round((40 + 1 * 8) * 1.08)); // 52
 });
 
 test('数值表快照', () => {
