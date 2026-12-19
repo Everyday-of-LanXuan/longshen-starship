@@ -278,7 +278,7 @@ export function hitBoss(
     record: nextRecord,
     boss: nextBoss,
     notice: dead
-      ? { level: 'success', text: `你击退了深红神王，魂币 +${BOSS.rewardCrystals}。` }
+      ? { level: 'success', text: `你击退了深渊圣君，魂币 +${BOSS.rewardCrystals}。` }
       : { level: 'info', text: `对深渊圣君造成 ${damage} 点伤害。` },
   };
 }

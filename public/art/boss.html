@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>深渊圣君 · 像素 Boss</title>
+<style>
+  :root { --gold:#e8c87e; --cyan:#7fd8ff; --ink:#070b13; --panel:#0d1524; --line:rgba(232,200,126,.22); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 18px 60px; color: #d5e2f2; font-family: "STSong", "SimSun", "Microsoft YaHei", serif;
+    background: radial-gradient(1100px 500px at 50% 0%, rgba(120, 30, 70, .28), transparent 70%), var(--ink); }
+  header, main { max-width: 1000px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 4px; color: #ffb4bf; font-weight: 500; }
+  .sub { font-size: 12px; color: #b98a9a; letter-spacing: 1px; }
+  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; margin-top: 22px; align-items: start; }
+  .stage { border: 1px solid rgba(255,110,140,.3); background: radial-gradient(closest-side, rgba(70, 20, 44, .7), #0b0712 78%); padding: 22px 10px 14px; text-align: center; }
+  .boss { width: 288px; height: 384px; margin: 0 auto; image-rendering: pixelated; background-image: url("boss-shenyuan@2x.png");
+    background-size: 1152px 384px; background-repeat: no-repeat; animation: boss-idle 0.72s steps(4) infinite;
+    filter: drop-shadow(0 0 18px rgba(255, 80, 110, .5)); }
+  @keyframes boss-idle { from { background-position-x: 0; } to { background-position-x: -1152px; } }
+  .stage .tag { display: inline-block; margin-top: 6px; padding: 2px 14px; border: 1px solid rgba(255,110,140,.55); background: rgba(24,6,16,.8); color: #ffb4bf; letter-spacing: 4px; font-size: 13px; }
+  .box { border: 1px solid var(--line); background: var(--panel); padding: 14px 16px; margin-bottom: 14px; }
+  .box h2 { margin: 0 0 8px; font-size: 14px; letter-spacing: 2px; color: var(--gold); font-weight: 500; }
+  .box p { margin: 4px 0 10px; font-size: 12px; line-height: 1.9; color: #a9bcd8; }
+  .sheet { max-width: 100%; image-rendering: pixelated; border: 1px solid rgba(120,150,190,.2); background: #0c0812; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .links a { font-size: 12px; color: var(--cyan); border: 1px solid rgba(127,216,255,.3); padding: 5px 10px; text-decoration: none; }
+  .links a:hover { border-color: var(--cyan); background: rgba(127,216,255,.08); }
+  code { color: #bfe9ff; background: rgba(127,216,255,.1); padding: 1px 5px; font-size: 12px; }
+  footer { max-width: 1000px; margin: 24px auto 0; color: #5d7293; font-size: 12px; }
+  @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>深渊圣君 · 像素 Boss</h1>
+  <div class="sub">深渊裂隙之主 · 世界 Boss · 72×96 像素 · 4 帧待机循环（紫黑重甲 / 骨白双角 / 赤瞳 / 魂核 / 魔焰）</div>
+</header>
+<main>
+  <div class="layout">
+    <div>
+      <div class="stage">
+        <div class="boss" role="img" aria-label="深渊圣君像素立绘待机动画"></div>
+        <div class="tag">深渊圣君</div>
+      </div>
+      <div class="links">
+        <a href="boss-shenyuan.png" download>精灵表 1x（288×96）</a>
+        <a href="boss-shenyuan@2x.png" download>精灵表 2x（576×192）</a>
+        <a href="boss-shenyuan.gif" download>下载 GIF 预览</a>
+      </div>
+    </div>
+    <div>
+      <div class="box">
+        <h2>设定对照</h2>
+        <p>紫黑重甲 + 金边甲片、骨白双角与金冠额饰、银白碎发与赤裸苍白面容、赤红发光双瞳、胸口菱形赤红魂核、尖刺肩甲与利爪护手、破碎披风（紫面赤里）、两侧悬浮魔珠、脚下深渊魔焰。</p>
+        <p>4 帧待机循环：身体 1px 起伏、魔珠上下浮动、魂核与瞳光闪烁、魔焰火舌跳动。</p>
+      </div>
+      <div class="box">
+        <h2>精灵表（1 行 × 4 帧）</h2>
+        <img class="sheet" src="boss-shenyuan@2x.png" alt="深渊圣君 4 帧待机精灵表" />
+        <p>每帧 <code>72×96</code>；<code>boss-shenyuan.png</code> 为原始尺寸 288×96；游戏内以 2 倍像素显示（144×192），地图立绘位于深渊裂隙祭坛（约 0.53, 0.27），右侧 Boss 面板同款立绘 + HP 条 + 状态。</p>
+      </div>
+      <div class="box">
+        <h2>生成脚本</h2>
+        <p><code>tools/art/gen_boss_sprite.py</code>（Python 3.12 + Pillow，程序化像素绘制，可改配色与动作重出）。</p>
+        <p>接入代码：<code>src/client/main.ts</code> 的 <code>renderBoss()</code> / <code>renderMarkers()</code> / <code>flashBoss()</code>；Boss 数值与规则仍在 <code>src/server/game-data.ts</code>（<code>BOSS</code>）和 <code>src/server/game.ts</code>（<code>hitBoss</code>）。</p>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>非商业同人像素 Boss · 深渊圣君 · 资源位于 <code>public/art/</code></footer>
+</body>
+</html>

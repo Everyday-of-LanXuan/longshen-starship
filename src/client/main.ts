@@ -36,6 +36,13 @@ type State = {
 const state: State = { regions: [], roster: [], chat: [] };
 let soul = 'gold';
 
+/** 像素小人的朝向与走路状态（按玩家名记录，仅前端表现）。 */
+type Facing = 'down' | 'left' | 'right' | 'up';
+const facing = new Map<string, Facing>();
+const lastPositions = new Map<string, { x: number; y: number }>();
+const walking = new Set<string>();
+const walkTimers = new Map<string, number>();
+
 /* ------------------------------ 登录 ------------------------------ */
 
 const soulButtons = document.querySelectorAll<HTMLButtonElement>('[data-soul]');
@@ -116,6 +123,8 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
     case 'boss':
       state.boss = message.boss;
       renderBoss();
+      renderMarkers();
+      flashBoss();
       break;
     case 'error':
       toast(message.text, 'danger');
@@ -199,9 +208,21 @@ function renderBoss(): void {
     return;
   }
   bar.hidden = false;
+  bar.classList.toggle('dead', boss.dead);
   const percent = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
   $('bosshp').textContent = boss.dead ? '已退潮' : `${percent}%`;
+  $('bossstate').textContent = boss.dead ? '已退潮 · 等待再临' : '降临中';
   $('bossfill').style.width = `${percent}%`;
+}
+
+/** 受到攻击时给 Boss 立绘一个受击抖动。 */
+function flashBoss(): void {
+  const bar = $('bossbar');
+  if (bar.hidden) return;
+  bar.classList.remove('hit');
+  bar.getBoundingClientRect();
+  bar.classList.add('hit');
+  window.setTimeout(() => bar.classList.remove('hit'), 320);
 }
 
 function renderRoster(): void {
@@ -237,18 +258,57 @@ function renderMarkers(): void {
   const offsetY = image.top - stage.top;
   for (const entry of state.roster) {
     if (entry.region !== region) continue;
+    const prev = lastPositions.get(entry.name);
+    let dir = facing.get(entry.name) ?? 'down';
+    let moving = false;
+    if (prev) {
+      const dx = entry.x - prev.x;
+      const dy = entry.y - prev.y;
+      if (Math.abs(dx) + Math.abs(dy) > 0.003) {
+        moving = true;
+        if (Math.abs(dx) > Math.abs(dy) * 0.8) dir = dx < 0 ? 'left' : 'right';
+        else dir = dy < 0 ? 'up' : 'down';
+      }
+    }
+    facing.set(entry.name, dir);
+    lastPositions.set(entry.name, { x: entry.x, y: entry.y });
+    if (moving) {
+      walking.add(entry.name);
+      const timer = walkTimers.get(entry.name);
+      if (timer !== undefined) window.clearTimeout(timer);
+      walkTimers.set(entry.name, window.setTimeout(() => {
+        walking.delete(entry.name);
+        walkTimers.delete(entry.name);
+        renderMarkers();
+      }, 620));
+    }
     const marker = document.createElement('div');
-    marker.className = entry.name === state.self?.name ? 'marker me' : 'marker';
+    marker.className = `marker${entry.name === state.self?.name ? ' me' : ''}${walking.has(entry.name) ? ' walking' : ''}`;
+    marker.dataset.dir = dir;
     // 地图以 object-fit: contain 完整显示，光点按图片实际渲染区域定位
     marker.style.left = `${offsetX + entry.x * image.width}px`;
     marker.style.top = `${offsetY + entry.y * image.height}px`;
-    const dot = document.createElement('div');
-    dot.className = 'dot';
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
     const tag = document.createElement('div');
     tag.className = 'tag';
     tag.textContent = entry.name;
-    marker.append(dot, tag);
+    marker.append(avatar, tag);
     layer.appendChild(marker);
+  }
+  // 深渊裂隙：Boss 在祭坛上待机（已退潮时不出现）
+  if (region === 'abyss' && state.boss && !state.boss.dead) {
+    const bossMarker = document.createElement('div');
+    bossMarker.className = 'bossmarker';
+    bossMarker.style.left = `${offsetX + 0.53 * image.width}px`;
+    bossMarker.style.top = `${offsetY + 0.27 * image.height}px`;
+    const art = document.createElement('div');
+    art.className = 'bossmap';
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.textContent = '深渊圣君';
+    bossMarker.append(art, tag);
+    layer.appendChild(bossMarker);
   }
 }
 

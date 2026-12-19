@@ -61,6 +61,7 @@ header { display: flex; align-items: center; gap: 16px; padding: 0 18px; border-
 header .brand { font-size: 16px; letter-spacing: 6px; color: var(--gold); }
 header .badge { font-size: 11px; color: var(--dim); border: 1px solid rgba(120, 150, 190, 0.25); padding: 3px 8px; }
 .who { display: flex; align-items: center; gap: 10px; margin-left: 6px; }
+.who .hportrait { width: 30px; height: 30px; border: 1px solid var(--line); background: #e9eee4; image-rendering: pixelated; }
 .who .nm { font-size: 13px; color: #f0e3c0; }
 .who .lv { font-size: 11px; color: var(--cyan); }
 .expwrap { position: relative; width: 200px; height: 8px; background: #0a101c; border: 1px solid rgba(120, 150, 190, 0.22); }
@@ -75,10 +76,21 @@ main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
 #zoneimg { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display: block; background: #04070d; }
 .vignette { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 140px 40px rgba(3, 6, 12, 0.9); }
 #markers { position: absolute; inset: 0; pointer-events: none; }
-.marker { position: absolute; transform: translate(-50%, -50%); text-align: center; font-size: 11px; color: #fff; text-shadow: 0 1px 3px #000; transition: left 0.35s linear, top 0.35s linear; }
-.marker .dot { width: 12px; height: 12px; margin: 0 auto 3px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #7fd8ff 40%, #2a6ea8); box-shadow: 0 0 10px #7fd8ff; }
-.marker.me .dot { background: radial-gradient(circle at 40% 35%, #fff, #ffd98a 40%, #b8862f); box-shadow: 0 0 12px #e8c87e; }
-.marker .tag { background: rgba(6, 10, 18, 0.7); padding: 1px 6px; border: 1px solid rgba(150, 180, 220, 0.3); }
+.marker { position: absolute; transform: translate(-50%, -96%); text-align: center; font-size: 11px; color: #fff; text-shadow: 0 1px 3px #000; transition: left 0.35s linear, top 0.35s linear; }
+.marker .avatar { width: 64px; height: 96px; margin: 0 auto 1px; image-rendering: pixelated; background-image: url("/art/xuanyu-walk.png"); background-size: 256px 384px; background-repeat: no-repeat; background-position-x: 0; background-position-y: 0; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7)); }
+.marker[data-dir="down"] .avatar { background-position-y: 0; }
+.marker[data-dir="left"] .avatar { background-position-y: -96px; }
+.marker[data-dir="right"] .avatar { background-position-y: -192px; }
+.marker[data-dir="up"] .avatar { background-position-y: -288px; }
+.marker.walking .avatar { animation: xuanyu-walk 0.48s steps(4) infinite; }
+@keyframes xuanyu-walk { from { background-position-x: 0; } to { background-position-x: -256px; } }
+.marker.me .avatar { filter: drop-shadow(0 0 6px rgba(232, 200, 126, 0.75)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7)); }
+.marker .tag { display: inline-block; background: rgba(6, 10, 18, 0.7); padding: 1px 6px; border: 1px solid rgba(150, 180, 220, 0.3); }
+.marker.me .tag { border-color: rgba(232, 200, 126, 0.6); color: var(--gold); }
+.bossmarker { position: absolute; transform: translate(-50%, -100%); text-align: center; pointer-events: none; transition: left 0.35s linear, top 0.35s linear; }
+.bossmarker .bossmap { width: 144px; height: 192px; image-rendering: pixelated; background-image: url("/art/boss-shenyuan.png"); background-size: 576px 192px; background-repeat: no-repeat; animation: boss-idle 0.72s steps(4) infinite; filter: drop-shadow(0 0 14px rgba(255, 80, 110, 0.45)); }
+@keyframes boss-idle { from { background-position-x: 0; } to { background-position-x: -576px; } }
+.bossmarker .tag { display: inline-block; background: rgba(24, 6, 16, 0.82); padding: 1px 8px; border: 1px solid rgba(255, 110, 140, 0.55); color: #ffb4bf; font-size: 11px; letter-spacing: 2px; text-shadow: 0 1px 3px #000; }
 #zonelabel { position: absolute; left: 22px; top: 18px; padding: 8px 14px; background: rgba(6, 10, 18, 0.72); border-left: 3px solid var(--gold); font-size: 15px; letter-spacing: 3px; color: var(--gold); }
 #zonelabel small { display: block; font-size: 10px; letter-spacing: 1px; color: var(--dim); margin-top: 3px; }
 
@@ -93,9 +105,22 @@ aside { border-left: 1px solid var(--line); background: linear-gradient(180deg, 
 .acts button { padding: 10px 6px; background: #0f1a2b; border: 1px solid rgba(120, 150, 190, 0.25); color: #cfe0f5; font-size: 12px; }
 .acts button:hover { border-color: var(--gold-dim); color: var(--gold); }
 .acts button.tp { grid-column: 1 / -1; background: linear-gradient(180deg, rgba(232, 200, 126, 0.14), rgba(232, 200, 126, 0.05)); border-color: rgba(232, 200, 126, 0.45); color: var(--gold); letter-spacing: 2px; }
-#bossbar { margin-top: 8px; }
+#bossbar { margin-top: 10px; border: 1px solid rgba(255, 110, 140, 0.28); background: linear-gradient(180deg, rgba(60, 16, 30, 0.45), rgba(18, 8, 16, 0.6)); padding: 10px; }
 #bossbar[hidden] { display: none; }
-#bossbar .lab { display: flex; justify-content: space-between; font-size: 11px; color: #ff8fa4; margin-bottom: 4px; }
+#bossbar .bosshead { display: flex; align-items: center; gap: 10px; }
+#bossbar .bossart { flex: none; width: 144px; height: 192px; display: flex; justify-content: center; overflow: hidden; }
+#bossbar .boss-sprite { flex: none; width: 144px; height: 192px; image-rendering: pixelated; background-image: url("/art/boss-shenyuan.png"); background-size: 576px 192px; background-repeat: no-repeat; animation: boss-idle 0.72s steps(4) infinite; filter: drop-shadow(0 0 10px rgba(255, 80, 110, 0.45)); }
+#bossbar .bossinfo { flex: 1; min-width: 0; }
+#bossbar .bossinfo b { display: block; font-size: 15px; color: #ffb4bf; letter-spacing: 3px; font-weight: 500; }
+#bossbar .bossinfo small { display: block; font-size: 10px; color: #b98a9a; letter-spacing: 1px; margin-top: 2px; }
+#bossbar .bossinfo em { display: inline-block; font-style: normal; font-size: 10px; color: #ff8fa4; border: 1px solid rgba(255, 110, 140, 0.45); padding: 1px 6px; margin-top: 6px; letter-spacing: 1px; }
+#bossbar.dead .bossinfo em { color: #7f93b3; border-color: rgba(120, 150, 190, 0.35); }
+#bossbar.dead .bossart { opacity: 0.3; filter: grayscale(0.8); }
+#bossbar.dead .bossart .boss-sprite { animation-play-state: paused; }
+#bossbar.dead .bar i { width: 0 !important; }
+#bossbar.hit .bossart { animation: boss-hit 0.28s ease; }
+@keyframes boss-hit { 0% { transform: translateX(0); filter: brightness(1); } 25% { transform: translateX(-4px); filter: brightness(1.8); } 55% { transform: translateX(4px); } 80% { transform: translateX(-2px); } 100% { transform: translateX(0); } }
+#bossbar .lab { display: flex; justify-content: space-between; font-size: 11px; color: #ff8fa4; margin: 6px 0 4px; }
 #bossbar .bar { height: 9px; background: #1a0d14; border: 1px solid rgba(255, 110, 140, 0.4); }
 #bossbar .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff5f7a, #ffb36b); }
 #onlineList { flex: 0 0 auto; max-height: 180px; overflow: auto; padding: 6px 16px; font-size: 12px; color: #9fb2ce; }

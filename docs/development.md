@@ -64,7 +64,22 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
   - `xuanyu.html`：交互预览页（CSS `steps(4)` 精灵动画、速度/暂停控制、下载链接）；`pnpm dev` 后访问 `/art/xuanyu.html`。
 - 设定对照：黑发蓝眼（青蓝高光 + 呆毛）、白底绿纹立领外套（绿肩饰 / 金边内襟 / 金扣）、金腰带（双扣 + 垂穗）、左腰绿飘带、白裤、青绿短靴（绿靴口 / 白鞋尖）；背面为绿色发带 + 金饰、背部绿纹与金徽、两条长飘带。
 - 动作：正面/背面原地踏步（左右脚交替抬起、手臂反向摆动、身体 1px 起伏、飘带摆动）；侧面为前后迈步（前腿 +4px / 后腿 −3px 交替，手臂反向摆）。
-- 生成脚本：`tools/art/gen_xuanyu_sprite.py`（Python 3.12 + Pillow，纯程序化像素绘制）。改完重跑即覆写 `public/art/` 下资源；精灵表列=帧、行=方向，接入时切 `background-position` 即可。
+- 生成脚本：`tools/art/gen_xuanyu_sprite.py`（Python 3.12 + Pillow，纯程序化像素绘制）。改完重跑即覆写 `public/art/` 下资源；精灵表列=帧、行=方向。
+- **游戏内接入**（`src/client/main.ts` → `renderMarkers()`）：
+  - 地图上的魂师（含自己）用 `.marker > .avatar` 显示，2 倍像素（64×96），`data-dir` 决定精灵表行（down/left/right/up）。
+  - 走过位置变化 > 0.003 时：按 x/y 差值判断朝向、加 `.walking` 播放 `xuanyu-walk`（0.48s steps(4) 循环）；停 620ms 后自动回到待机帧。位置仍走服务器权威的 roster 广播（`left/top` 过渡 0.35s）。
+  - 顶栏 `.hportrait` 显示像素头像。
+
+## 世界 Boss：深渊圣君
+
+- 资源（`public/art/`）：`boss-shenyuan.png`（1×4 帧待机循环，每帧 72×96，共 288×96）、`boss-shenyuan@2x.png`（576×192）、`boss-shenyuan.gif`（144×192 预览，180ms/帧）。
+- 生成脚本：`tools/art/gen_boss_sprite.py`（与蓝轩宇同一套程序化像素画法）。
+- 形象：紫黑重甲、骨白双角、银白碎发与金冠、赤瞳、胸口赤红魂核、尖刺肩甲与利爪、破碎披风、两侧悬浮魔珠、脚下深渊魔焰；4 帧待机（呼吸 / 魔珠浮动 / 魂核与瞳光闪烁 / 魔焰跳动）。
+- 游戏内接入：
+  - `renderBoss()`：进入 `abyss` 时显示右侧 `#bossbar`——2 倍立绘 `.boss-sprite`（`boss-idle` steps(4) 循环）+ 名称「深渊圣君」+ 状态 `#bossstate` + HP 条；`dead` 时加 `.dead`（立绘置灰停帧、0 血条、「已退潮 · 等待再临」）。
+  - `renderMarkers()`：在深渊地图的祭坛位置（约 0.53, 0.27）叠加 `bossmarker` 待机立绘（144×192），死亡后隐藏，重生后随 `boss` 广播恢复。
+  - 收到 `boss` 消息（受击后）调用 `flashBoss()` 让立绘抖动 0.28s；`renderMarkers()` 同步刷新 Boss 在地图上的存亡。
+  - Boss 的数值（`BOSS`）与规则（`hitBoss` / `settleBoss`）未改；仅把死亡文案中的「深红神王」统一为「深渊圣君」。
 
 ## 本地检查
 
