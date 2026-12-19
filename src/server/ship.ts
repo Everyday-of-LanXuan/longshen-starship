@@ -30,7 +30,11 @@ export function sanitizeShipId(raw: string): string {
     .toUpperCase();
 }
 
-export type ShipEnv = Record<string, never>;
+export type ShipEnv = {
+  REGISTRY: DurableObjectNamespace;
+};
+
+const SHIP_ID_KEY = 'shipId';
 
 const PLAYER_PREFIX = 'player:';
 const CHAT_KEY = 'chat';
@@ -38,16 +42,27 @@ const BOSS_KEY = 'boss';
 
 export class Ship implements DurableObject {
   private readonly state: DurableObjectState;
+  private readonly env: ShipEnv;
   private readonly logger = appLogger('ship');
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(state: DurableObjectState, _env: ShipEnv) {
+  constructor(state: DurableObjectState, env: ShipEnv) {
     this.state = state;
+    this.env = env;
   }
 
   async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/state' && request.method === 'GET') {
+      return this.enqueueResponse(() => this.httpState(url));
+    }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Not found', { status: 404 });
+    }
+    // 记录所属星舰编号（Registry 计数用），随 DO storage 持久化
+    const shipId = sanitizeShipId(url.searchParams.get('ship') ?? '');
+    if (shipId && (await this.state.storage.get<string>(SHIP_ID_KEY)) !== shipId) {
+      await this.state.storage.put(SHIP_ID_KEY, shipId);
     }
     const pair = new WebSocketPair();
     const client = pair[0];
@@ -55,6 +70,21 @@ export class Ship implements DurableObject {
     // 休眠 API：DO 休眠唤醒后连接仍在，且不按连接时长计费
     this.state.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** HTTP 调试查询：GET /api/state?name=&token=，需 token 匹配，返回当前自身视图。 */
+  private async httpState(url: URL): Promise<Response> {
+    const name = clampName(url.searchParams.get('name') ?? '');
+    const token = url.searchParams.get('token') ?? '';
+    const record = name ? await this.loadRecord(name) : undefined;
+    if (!record) return Response.json({ ok: false, error: '未登舰' }, { status: 404 });
+    if (record.token === undefined || record.token !== token) {
+      return Response.json({ ok: false, error: '凭证不符' }, { status: 403 });
+    }
+    const now = Date.now();
+    const settled = settle(record, now, Math.random);
+    if (settled !== record) await this.saveRecord(settled);
+    return Response.json({ ok: true, state: selfState(settled, now) });
   }
 
   /* ============================ 休眠 WebSocket 回调 ============================ */
@@ -91,6 +121,33 @@ export class Ship implements DurableObject {
     });
     this.queue = run;
     await run;
+  }
+
+  private async enqueueResponse(task: () => Promise<Response>): Promise<Response> {
+    const run = this.queue.then(task, task);
+    this.queue = run.then(() => undefined, () => undefined);
+    try {
+      return await run;
+    } catch (error: unknown) {
+      this.logger.error('HTTP handler 失败: {error}', { error });
+      return Response.json({ ok: false, error: '内部错误' }, { status: 500 });
+    }
+  }
+
+  /** 通知全局 Registry 在线人数变化；计数失败不影响游戏。 */
+  private async notifyRegistry(op: 'join' | 'leave'): Promise<void> {
+    try {
+      const shipId = await this.state.storage.get<string>(SHIP_ID_KEY);
+      if (!shipId) return;
+      const stub = this.env.REGISTRY.get(this.env.REGISTRY.idFromName('global'));
+      await stub.fetch(`https://registry.internal/${op}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ shipId }),
+      });
+    } catch (error: unknown) {
+      this.logger.warn('Registry 计数失败 {op}: {error}', { op, error });
+    }
   }
 
   /** 在线连接：遍历 DO 的 WebSocket 列表（休眠唤醒后仍然有效），身份读 attachment。 */
@@ -330,6 +387,7 @@ export class Ship implements DurableObject {
       bosses,
     });
     await this.broadcastRoster();
+    await this.notifyRegistry('join');
     this.logger.info('登舰 {name}', { name });
   }
 
@@ -479,6 +537,7 @@ export class Ship implements DurableObject {
     if (record) {
       await this.saveRecord({ ...record, lastSeenAt: Date.now() });
     }
+    await this.notifyRegistry('leave');
     await this.broadcastRoster();
   }
 }
