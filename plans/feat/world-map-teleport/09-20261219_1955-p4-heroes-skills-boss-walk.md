@@ -61,3 +61,9 @@ e2e（本地 wrangler dev）：
   - 点击地图 (0.70, 0.30)：采样位置逐格变化 674.8→752→829.1→867.7，朝向 right→up，终点点与目标格中心完全一致
   - 传送森林后施放冰潮：exp 48→36、按钮「冰潮 · 7s」、Boss 98%、伤害榜 3 人、toast「施放【冰潮】…227 点伤害（魂力 -12）」；console errors 0
 ```
+
+## 部署
+
+- 提交 `a972556` 后再次 `wrangler deploy --temporary` 成功（Version ID `25577c5b-7c6b-4d9f-a2c0-e03a8a3b4db5`，复用同一临时预览名）：
+  `https://longshen-starship.regular-napkin-7f9.workers.dev`
+- 本机仍无法直连 `*.workers.dev`，线上未在本机回归；上传/部署 API 返回成功。
