@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 日志层：只用 LogTape（CLAUDE.md 日志规范）。
  */
 import { configureSync, getConsoleSink, getLogger } from '@logtape/logtape';
