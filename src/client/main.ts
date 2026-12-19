@@ -2,8 +2,8 @@
  * 前端入口：渲染与交互。只做契约 + 守卫，不复制业务规则。
  */
 import type {
-  ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, SkillId, SkillView, Soul,
-  SoulPassive, StoredSession, TeleportView,
+  ActionKey, BossState, ClientMessage, RegionKey, RegionView, RosterEntry, SelfState, SkillId,
+  SkillView, Soul, SoulPassive, StoredSession, TeleportView,
 } from '../contract.ts';
 import { AUTH_RULES, HERO_KEYS, HERO_META, SoulSchema, StoredSessionSchema } from '../contract.ts';
 import { parseServerMessage } from './guards.ts';
@@ -835,7 +835,7 @@ function walkTo(target: GridPoint): void {
 
 /* ------------------------------ 输入 ------------------------------ */
 
-function send(payload: unknown): void {
+function send(payload: ClientMessage): void {
   if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
     toast('连接已断开，正在重连，请稍候…');
     return;

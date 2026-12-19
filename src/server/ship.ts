@@ -9,7 +9,7 @@ import type {
 } from '../contract.ts';
 import {
   BossRecordSchema, ChatEntrySchema, ClientMessageSchema, ConnectionSchema,
-  LoginThrottleSchema, PlayerRecordSchema, RegionKeySchema,
+  LoginThrottleSchema, PlayerRecordSchema,
 } from '../contract.ts';
 import { appLogger } from './log.ts';
 import { hashPassword, verifyPassword } from './auth.ts';
@@ -619,13 +619,10 @@ export class Ship implements DurableObject {
     now: number,
     rng: () => number,
   ): Promise<void> {
-    const target = RegionKeySchema.safeParse(region);
-    if (!target.success) return this.error(socket, 'BAD_INPUT', '未知区域。');
-
     const existing = await this.safeLoad(socket, name);
     if (!existing) return;
     const settled = settle(existing, now, rng);
-    const outcome = teleport(settled, target.data, now);
+    const outcome = teleport(settled, region, now);
     if (outcome.code) {
       return this.error(socket, outcome.code, outcome.notice?.text ?? '传送失败。');
     }
@@ -633,7 +630,7 @@ export class Ship implements DurableObject {
     this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
     if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
     await this.broadcastRoster();
-    this.logger.info('传送 {name} → {region}', { name, region: target.data });
+    this.logger.info('传送 {name} → {region}', { name, region });
   }
 
   private async onClose(socket: WebSocket): Promise<void> {
