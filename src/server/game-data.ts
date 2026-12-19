@@ -44,6 +44,10 @@ export const RING_YEAR_SPREAD = 5000;
 /** 惰性回放必须按整 2 秒步推进，见 CLAUDE.md 铁律 3。 */
 export const SETTLE_STEP_MS = 2000;
 
+/** 单次离线回放上限：24 小时（超出的离线时间不再结算，避免一次交互打爆 CPU）。 */
+export const MAX_OFFLINE_MS = 24 * 60 * 60 * 1000;
+export const MAX_OFFLINE_STEPS = MAX_OFFLINE_MS / SETTLE_STEP_MS;
+
 /** 每个 2 秒步的修炼收益（未计等级加成）。 */
 export const CULTIVATE_BASE = 6;
 export const CULTIVATE_PER_LEVEL = 0.8;

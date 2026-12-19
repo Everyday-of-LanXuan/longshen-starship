@@ -11,8 +11,8 @@ import {
   addSoulExp, createPlayer, doAction, hitBoss, makeBoss, move, settle, settleBoss, teleport, useSkill,
 } from '../src/server/game.ts';
 import {
-  BOSSES, BOSS_FINISH_BONUS, REGIONS, SETTLE_STEP_MS, SKILLS, SOUL_PASSIVES, SPAWNS, TELEPORT,
-  expNeed, heroOf, titleOf,
+  BOSSES, BOSS_FINISH_BONUS, MAX_OFFLINE_MS, REGIONS, SETTLE_STEP_MS, SKILLS, SOUL_PASSIVES,
+  SPAWNS, TELEPORT, expNeed, heroOf, titleOf,
 } from '../src/server/game-data.ts';
 import { isWalkable } from '../src/server/map-walkable.ts';
 import { heroKeyOf } from '../src/client/heroes.ts';
@@ -44,6 +44,27 @@ test('不足一个步长不结算，锚点不前进', () => {
   const settled = settle(base, 1_000 + SETTLE_STEP_MS - 1, lcg(2));
   assert.equal(settled.exp, 0);
   assert.equal(settled.lastSettleAt, 1_000);
+});
+
+test('离线回放封顶 24 小时，不会无限循环', () => {
+  const base = { ...createPlayer('蓝轩宇', 'twin', 1_000), cultivating: true };
+  const farLater = 1_000 + 30 * 24 * 60 * 60 * 1000;
+  const capped = settle(base, farLater, lcg(9));
+  const boundary = 1_000 + Math.floor((farLater - 1_000) / SETTLE_STEP_MS) * SETTLE_STEP_MS;
+  assert.equal(capped.lastSettleAt, boundary);
+  const oneDay = settle(base, 1_000 + MAX_OFFLINE_MS, lcg(9));
+  assert.equal(capped.level, oneDay.level);
+  assert.equal(capped.exp, oneDay.exp);
+  assert.equal(capped.rings.length, oneDay.rings.length);
+});
+
+test('未修炼的离线回放只推进锚点，不改收益', () => {
+  const base = createPlayer('蓝轩宇', 'twin', 1_000);
+  const farLater = 1_000 + 30 * 24 * 60 * 60 * 1000;
+  const settled = settle(base, farLater, lcg(10));
+  assert.equal(settled.exp, 0);
+  assert.equal(settled.level, 1);
+  assert.equal(settled.lastSettleAt, 1_000 + Math.floor((farLater - 1_000) / SETTLE_STEP_MS) * SETTLE_STEP_MS);
 });
 
 test('升级时 exp 归零并丢弃溢出', () => {

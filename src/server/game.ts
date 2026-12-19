@@ -7,7 +7,7 @@ import type {
 } from '../contract.ts';
 import {
   ACTIONS, BOSSES, BOSS_ENRAGE_DAMAGE_MUL, BOSS_ENRAGE_RATIO, BOSS_FINISH_BONUS,
-  CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL, MOVE_BOUNDS, REGION_BY_KEY,
+  CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL, MAX_OFFLINE_STEPS, MOVE_BOUNDS, REGION_BY_KEY,
   RING_BASE_YEAR, RING_INTERVAL, RING_YEAR_SPREAD, SETTLE_STEP_MS, SKILL_BY_ID, SKILLS,
   SOUL_PASSIVES, SPAWNS, START, TELEPORT, expNeed, heroOf, titleOf,
 } from './game-data.ts';
@@ -79,19 +79,19 @@ export function addSoulExp(record: PlayerRecord, amount: number, rng: Rng): Play
 export function settle(record: PlayerRecord, now: number, rng: Rng): PlayerRecord {
   if (now <= record.lastSettleAt) return record;
 
-  let current = record;
-  let cursor = record.lastSettleAt;
+  // 整步边界：离线再久也只按整步推进，且单次最多回放 24 小时（超出部分直接跳过）。
+  const target = record.lastSettleAt
+    + Math.floor((now - record.lastSettleAt) / SETTLE_STEP_MS) * SETTLE_STEP_MS;
+  if (!record.cultivating) return { ...record, lastSettleAt: target };
 
-  while (cursor + SETTLE_STEP_MS <= now) {
-    cursor += SETTLE_STEP_MS;
-    if (!current.cultivating) continue;
+  const steps = Math.min(MAX_OFFLINE_STEPS, (target - record.lastSettleAt) / SETTLE_STEP_MS);
+  let current = record;
+  for (let step = 0; step < steps; step += 1) {
     const gain = (CULTIVATE_BASE + current.level * CULTIVATE_PER_LEVEL)
       * (SOUL_PASSIVES[current.soul].cultivateExpMul ?? 1);
     current = addSoulExp(current, gain, rng);
   }
-
-  if (current === record) return { ...record, lastSettleAt: cursor };
-  return { ...current, lastSettleAt: cursor };
+  return { ...current, lastSettleAt: target };
 }
 
 export function move(record: PlayerRecord, x: number, y: number): PlayerRecord {
