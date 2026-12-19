@@ -233,11 +233,18 @@ function scheduleReconnect(): void {
   }, delay);
 }
 
+/** 默认星舰 01；可用页面查询参数 ?ship=XXX 指定（合法字符与名称长度由服务端 sanitizeShipId 兜底）。 */
+function shipIdFromLocation(): string {
+  const raw = new URLSearchParams(location.search).get('ship') ?? '';
+  return raw.trim().slice(0, 16) || '01';
+}
+
 function connect(sess: SessionInfo): void {
   session = sess;
   const serial = ++socketSerial;
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
-  const socket = new WebSocket(`${protocol}://${location.host}/ws?ship=01`);
+  const shipId = shipIdFromLocation();
+  const socket = new WebSocket(`${protocol}://${location.host}/ws?ship=${encodeURIComponent(shipId)}`);
   state.socket = socket;
 
   socket.addEventListener('open', () => {
