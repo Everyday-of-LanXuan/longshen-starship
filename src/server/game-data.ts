@@ -5,7 +5,7 @@
 import type {
   ActionKey, HeroKey, RegionKey, RegionView, SkillId, Soul, TeleportView,
 } from '../contract.ts';
-import { HeroKeySchema } from '../contract.ts';
+import { AUTH_RULES, HeroKeySchema } from '../contract.ts';
 import { WALKABLE } from './map-walkable.ts';
 
 /** 本命魂师：七怪键即自身；旧档 gold / silver / twin 视为蓝轩宇。 */
@@ -393,7 +393,9 @@ export const BOSS_DAMAGE_BOARD_SIZE = 5;
 /* ------------------------------ 边界 ------------------------------ */
 
 export const LIMITS = {
-  nameMax: 10,
+  nameMax: AUTH_RULES.accountMax,
+  passwordMin: AUTH_RULES.passwordMin,
+  passwordMax: AUTH_RULES.passwordMax,
   chatMax: 120,
   chatIntervalMs: 700,
   chatHistory: 40,

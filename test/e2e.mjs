@@ -1,13 +1,18 @@
 /**
  * 端到端冒烟（真实 WS 连接）：只在跨进程验证里使用真实等待，不作为单测手段。
- * 覆盖：本命魂师/被动/魂技下发 → 双客户端 roster/聊天 → 移动 → 委托 → 传送
- *       → 攻 Boss + 魂技 + 伤害榜 → 错误令牌被拒 → 带令牌重连恢复角色与坐标。
+ * 覆盖：账号密码（首次注册 / 错密码 / 正确密码登录）→ 本命魂师/被动/魂技下发 → 双客户端 roster/聊天
+ *       → 移动 → 委托 → 传送 → 攻 Boss + 魂技 + 伤害榜 → 错误令牌被拒 → 带令牌重连恢复角色与坐标。
  */
 const base = process.argv[2] ?? 'http://127.0.0.1:8787';
-const url = base.replace(/^http/, 'ws') + '/ws?ship=01';
 const tag = Date.now().toString(36).slice(-4).toUpperCase();
+// 每轮用独立星舰（DO）跑：避免上一轮 Boss 伤害榜/血量残留影响断言（也顺带覆盖多星舰路由）
+const ship = 'e2e' + tag.toLowerCase();
+const url = base.replace(/^http/, 'ws') + '/ws?ship=' + ship;
 const nameA = '端A' + tag;
 const nameB = '端B' + tag;
+const nameC = '端C' + tag;
+const passA = 'douluo-A-123';
+const passB = 'douluo-B-456';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function createClient(label) {
@@ -65,7 +70,7 @@ try {
   // ---------- 1) 登录：令牌 / 本命魂师 / 魂技 / 十区 Boss ----------
   const a = createClient('A');
   await a.whenOpen();
-  a.send({ type: 'login', name: nameA, soul: 'twin' });
+  a.send({ type: 'login', name: nameA, soul: 'twin', password: passA });
   const welcomeA = await a.wait((m) => m.type === 'welcome');
   if (typeof welcomeA.token !== 'string' || welcomeA.token.length === 0) throw new Error('welcome 缺少 token');
   if (welcomeA.self.hero !== 'xuanyu') throw new Error(`旧档 twin 的 hero 应为 xuanyu，实际 ${welcomeA.self.hero}`);
@@ -76,14 +81,14 @@ try {
   if (!welcomeA.moveBounds || welcomeA.moveBounds.min !== 0.04) throw new Error('welcome 缺少 moveBounds');
   if (!Array.isArray(welcomeA.bosses) || welcomeA.bosses.length !== 10) throw new Error('welcome.bosses 应为 10 项');
   const forestBefore = welcomeA.bosses.find((b) => b.region === 'forest');
-  if (!forestBefore || !Array.isArray(forestBefore.damageBoard)) throw new Error('forest Boss 初始状态不对');
+  if (!forestBefore || forestBefore.damageBoard.length !== 0) throw new Error('fresh 星舰的 forest Boss 初始伤害榜应为空');
   const tokenA = welcomeA.token;
   console.log('welcome A regions=%d bosses=%d hero=%s skills=%d', welcomeA.regions.length, welcomeA.bosses.length, welcomeA.self.hero, welcomeA.skills.length);
 
   // ---------- 2) 第二个客户端：本命魂师白秀秀 + roster 广播 ----------
   const b = createClient('B');
   await b.whenOpen();
-  b.send({ type: 'login', name: nameB, soul: 'baixiu' });
+  b.send({ type: 'login', name: nameB, soul: 'baixiu', password: passB });
   const welcomeB = await b.wait((m) => m.type === 'welcome');
   if (welcomeB.self.hero !== 'baixiu' || welcomeB.soulPassive.label !== '冰潮') throw new Error('B 的本命魂师/被动不对');
   if (welcomeB.skills.map((s) => s.name).join(',') !== '冰潮,天魔舞天机') throw new Error('B 的魂技不对');
@@ -91,6 +96,15 @@ try {
   if (roster1.roster.find((e) => e.name === nameA)?.hero !== 'xuanyu') throw new Error('roster A hero 不对');
   if (roster1.roster.find((e) => e.name === nameB)?.hero !== 'baixiu') throw new Error('roster B hero 不对');
   console.log('heroes ok A=xuanyu(twin legacy) B=baixiu(冰潮)');
+
+  // 首次注册：密码太短被服务端拒绝（账号不会被创建）
+  const shortPw = createClient('short');
+  await shortPw.whenOpen();
+  shortPw.send({ type: 'login', name: nameC, soul: 'xuanyu', password: '123' });
+  const shortErr = await shortPw.wait((m) => m.type === 'error');
+  if (shortErr.code !== 'BAD_INPUT') throw new Error(`短密码应返回 BAD_INPUT，实际 ${shortErr.code}`);
+  console.log('short password rejected code=%s', shortErr.code);
+  shortPw.close();
 
   // ---------- 3) 世界频道聊天 ----------
   b.send({ type: 'chat', text: '你好，斗罗世界' });
@@ -149,9 +163,19 @@ try {
   if (!(damageAfterSkill > damageAfterFirst)) throw new Error('魂技后 A 的伤害榜累计没有增加');
   console.log('skill ok exp=%d cooldown=%d hp=%d→%d notice=%s', skillState.self.exp, skillState.self.cooldowns.xuanyu_roar, bossA1.boss.hp, bossA2.boss.hp, skillNotice.text);
 
-  // ---------- 9) 错误令牌被拒 → 正确令牌重连恢复角色/区域/坐标/魂力 ----------
+  // ---------- 9) 账号密码 / 令牌：错密码被拒 → 错令牌被拒 → 正确密码登录 → 带令牌重连 ----------
   a.close();
   await sleep(800);
+
+  const wrongPw = createClient('wrong-pw');
+  await wrongPw.whenOpen();
+  wrongPw.send({ type: 'login', name: nameA, soul: 'twin', password: 'wrong-password-999' });
+  const wrongPwErr = await wrongPw.wait((m) => m.type === 'error');
+  if (wrongPwErr.code !== 'BAD_CREDENTIALS') throw new Error(`错误密码应返回 BAD_CREDENTIALS，实际 ${wrongPwErr.code}`);
+  console.log('wrong password rejected code=%s', wrongPwErr.code);
+  wrongPw.close();
+  await sleep(200);
+
   const bad = createClient('bad');
   await bad.whenOpen();
   bad.send({ type: 'login', name: nameA, soul: 'twin', token: 'wrong-token' });
@@ -159,7 +183,19 @@ try {
   if (denied.code !== 'BAD_TOKEN') throw new Error(`错误令牌应返回 BAD_TOKEN，实际 ${denied.code}`);
   console.log('bad token rejected code=%s', denied.code);
   bad.close();
-  await sleep(300);
+  await sleep(200);
+
+  // 正确密码登录（即使换了所选本命魂师，也应沿用存档里的 xuanyu）
+  const pwd = createClient('pwd');
+  await pwd.whenOpen();
+  pwd.send({ type: 'login', name: nameA, soul: 'baixiu', password: passA });
+  const welcomePwd = await pwd.wait((m) => m.type === 'welcome');
+  if (welcomePwd.self.name !== nameA || welcomePwd.self.hero !== 'xuanyu') throw new Error('密码登录后的角色/本命魂师不对');
+  if (welcomePwd.self.region !== 'forest' || welcomePwd.self.exp !== 40) throw new Error('密码登录未恢复存档');
+  if (Math.abs(welcomePwd.self.x - 0.56) > 0.001 || Math.abs(welcomePwd.self.y - 0.72) > 0.001) throw new Error('密码登录后坐标未恢复');
+  console.log('password login ok name=%s hero=%s region=%s exp=%d', welcomePwd.self.name, welcomePwd.self.hero, welcomePwd.self.region, welcomePwd.self.exp);
+  pwd.close();
+  await sleep(800);
 
   const a2 = createClient('A2');
   await a2.whenOpen();

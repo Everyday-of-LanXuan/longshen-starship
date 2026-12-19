@@ -15,6 +15,9 @@ export type RegionKey = z.infer<typeof RegionKeySchema>;
 export const WALK_COLS = 32;
 export const WALK_ROWS = 22;
 
+/** 账号 / 密码边界：前后端共用；服务端 LIMITS 从这里派生（避免两处手写数字）。 */
+export const AUTH_RULES = { accountMax: 10, passwordMin: 6, passwordMax: 32 } as const;
+
 /** 七怪「本命魂师」键：决定像素形象、武魂被动与可学魂技。 */
 export const HERO_KEYS = ['xuanyu', 'baixiu', 'lanmeng', 'qianlei', 'liufeng', 'yuanen', 'tangyu'] as const;
 export const HeroKeySchema = z.enum(HERO_KEYS);
@@ -72,7 +75,7 @@ export type ActionKey = z.infer<typeof ActionKeySchema>;
 export const ErrorCodeSchema = z.enum([
   'BAD_INPUT', 'NOT_LOGGED_IN', 'NAME_TAKEN', 'CHAT_TOO_FAST', 'COOLDOWN',
   'NO_CRYSTALS', 'REGION_LOCKED', 'NEED_LEVEL', 'NOT_HERE', 'ALREADY_DONE', 'BAD_TOKEN',
-  'SKILL_LOCKED', 'NO_SOUL_POWER',
+  'SKILL_LOCKED', 'NO_SOUL_POWER', 'BAD_CREDENTIALS',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
@@ -95,6 +98,8 @@ export const PlayerRecordSchema = z.object({
   name: z.string(),
   token: z.string().optional().describe('登录令牌；旧存档没有此字段时首次登录补发'),
   soul: SoulSchema.describe('本命魂师/武魂：七怪键或旧档的 gold/silver/twin'),
+  passwordSalt: z.string().optional().describe('账号密码 PBKDF2 盐（旧式令牌存档缺省）'),
+  passwordHash: z.string().optional().describe('账号密码 PBKDF2-SHA256 派生哈希（旧式令牌存档缺省）'),
   level: z.number().int().min(1).max(100),
   exp: z.number().nonnegative(),
   rings: z.array(RingSchema),
@@ -224,6 +229,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('login'), name: z.string(), soul: SoulSchema,
     token: z.string().optional(),
+    password: z.string().optional().describe('账号密码：首次登录时设置；之后登录必填'),
   }),
   z.strictObject({ type: z.literal('move'), x: z.number(), y: z.number() }),
   z.strictObject({ type: z.literal('chat'), text: z.string() }),

@@ -12,6 +12,7 @@ import {
   PlayerRecordSchema, RegionKeySchema,
 } from '../contract.ts';
 import { appLogger } from './log.ts';
+import { hashPassword, verifyPassword } from './auth.ts';
 import type { BossOutcome } from './game.ts';
 import {
   clampChat, clampName, createPlayer, doAction, hitBoss, makeBoss, move, settle, settleBoss,
@@ -177,7 +178,7 @@ export class Ship implements DurableObject {
       if (message.type !== 'login') {
         return this.error(socket, 'NOT_LOGGED_IN', '尚未登录。');
       }
-      return this.login(socket, message.name, message.soul, now, message.token);
+      return this.login(socket, message.name, message.soul, now, message.token, message.password);
     }
 
     switch (message.type) {
@@ -202,20 +203,57 @@ export class Ship implements DurableObject {
     soul: PlayerRecord['soul'],
     now: number,
     token?: string,
+    password?: string,
   ) {
     const name = clampName(rawName);
-    if (!name) return this.error(socket, 'BAD_INPUT', '请输入魂师名讳。');
-    if (this.sessions.has(name)) return this.error(socket, 'NAME_TAKEN', '该名讳已被使用。');
+    if (!name) return this.error(socket, 'BAD_INPUT', '请输入账号。');
+    if (this.sessions.has(name)) return this.error(socket, 'NAME_TAKEN', '该账号已在线，请稍后再试。');
 
     const existing = await this.loadRecord(name);
-    if (existing?.token !== undefined && existing.token !== token) {
-      return this.error(
-        socket,
-        'BAD_TOKEN',
-        '该名讳已有存档，请使用原设备继续游戏，或换一个名讳。',
-      );
+    let record: PlayerRecord;
+    if (existing) {
+      const passwordSalt = existing.passwordSalt;
+      const passwordHash = existing.passwordHash;
+      if (passwordSalt === undefined || passwordHash === undefined) {
+        // 旧式令牌存档：只能由原设备（携带令牌）自动登录，不能仅凭账号名接管。
+        if (existing.token === undefined || existing.token !== token) {
+          return this.error(
+            socket,
+            'BAD_TOKEN',
+            '该账号是旧式存档，请使用原设备自动登录，或换一个账号名。',
+          );
+        }
+        record = existing;
+      } else if (password !== undefined) {
+        const ok = await verifyPassword(password, passwordSalt, passwordHash);
+        if (!ok) return this.error(socket, 'BAD_CREDENTIALS', '账号或密码不正确。');
+        record = existing;
+      } else if (existing.token !== undefined && existing.token === token) {
+        record = existing;
+      } else if (token !== undefined) {
+        return this.error(socket, 'BAD_TOKEN', '登录令牌已失效，请使用账号密码登录。');
+      } else {
+        return this.error(socket, 'BAD_CREDENTIALS', '请输入密码登录。');
+      }
+    } else {
+      // 新账号：首次登录即注册，必须设置密码。
+      if (password === undefined) {
+        return this.error(socket, 'BAD_INPUT', '首次登录请设置密码（至少 6 位）。');
+      }
+      if (password.length < LIMITS.passwordMin || password.length > LIMITS.passwordMax) {
+        return this.error(
+          socket,
+          'BAD_INPUT',
+          `密码长度需为 ${LIMITS.passwordMin}–${LIMITS.passwordMax} 位。`,
+        );
+      }
+      const digest = await hashPassword(password);
+      record = {
+        ...createPlayer(name, soul, now),
+        passwordSalt: digest.salt,
+        passwordHash: digest.hash,
+      };
     }
-    let record = existing ?? createPlayer(name, soul, now);
     if (existing) record = settle(record, now, Math.random);
     const sessionToken = existing?.token ?? crypto.randomUUID();
     record = { ...record, token: sessionToken, lastSeenAt: now };

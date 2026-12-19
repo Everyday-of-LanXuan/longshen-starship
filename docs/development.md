@@ -20,7 +20,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 
 上行（客户端 → 服务端，`ClientMessageSchema` 严格对象）：
 
-- `{ type: 'login', name, soul, token? }`（`soul` = 本命魂师/武魂 key：七怪键或旧档 gold/silver/twin；`token` 可选：首次登录不需要，重连/再登录时必须带 `welcome` 下发的令牌）
+- `{ type: 'login', name, soul, token?, password? }`（`soul` = 本命魂师/武魂 key：七怪键或旧档 gold/silver/twin；`password`：新账号首次登录时设置（6–32 位），已有账号凭它登录；`token`：自动重连用的登录令牌）
 - `{ type: 'move', x, y }`
 - `{ type: 'chat', text }`
 - `{ type: 'action', action }`（cultivate / mission / hunt / explore / rest / boss / arena / shop）
@@ -30,7 +30,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 下行：`welcome`（带 `token`、`soulPassive`、`skills`、`moveBounds`、`bosses`、`regions`、`self` 等）、`state`、`roster`、`chat`、`notify`、`boss`、`error`。
 前端统一经 `parseServerMessage()` 校验，失败丢弃。
 
-错误码：`BAD_TOKEN`（同名存档已设令牌但本次登录令牌不匹配）、`SKILL_LOCKED`（魂技未解锁/非本命魂师魂技）、`NO_SOUL_POWER`（魂力不足）等。
+错误码：`BAD_TOKEN`（旧式存档令牌不匹配 / 登录令牌失效）、`BAD_CREDENTIALS`（账号或密码不正确）、`BAD_INPUT`（账号为空 / 新账号密码长度不合规）、`SKILL_LOCKED`（魂技未解锁/非本命魂师魂技）、`NO_SOUL_POWER`（魂力不足）等。
 
 ## 结算模型
 
@@ -40,6 +40,11 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 
 ## 登录令牌与自动重连
 
+- **账号密码**：`PlayerRecord.passwordSalt?` / `passwordHash?`（`src/server/auth.ts`，PBKDF2-SHA256 · 10 万次迭代 · 16 字节随机盐；只存派生哈希与盐，不存/不记录明文）。`AUTH_RULES`（contract：`accountMax=10 / passwordMin=6 / passwordMax=32`）前后端共用，`LIMITS` 从它派生。
+  - 新账号：首次 `login` 带 `password` → 校验长度 → `hashPassword()` 写入记录并注册；不带密码 → `BAD_INPUT`（首次登录请设置密码）。
+  - 已有账号（有哈希）：带了 `password` → `verifyPassword()`（常数时间比较），错误 → `BAD_CREDENTIALS`；没带密码但带对 `token` → 允许（自动登录）；没带密码且无有效 token → 提示用账号密码登录。
+  - 旧式令牌存档（无哈希）：仍只接受原 `token` 自动登录，凭账号名/密码无法接管 → `BAD_TOKEN`（旧档请原设备自动登录）。
+  - 密码登录成功后沿用/补发 `token` 返给客户端；`localStorage` 仍只存 `{name, soul, token}`，**不存密码**。
 - `PlayerRecord.token`（可选）：首次登录（含旧档首次登录）由 `ship.ts` 用 `crypto.randomUUID()` 补发；`welcome` 顶层返回 `token`。
 - 同名再登录：存档已有 token 时必须带相同 token，否则 `error` 返回 `BAD_TOKEN`（防止离线同名抢档）；同名的在线会话仍返回 `NAME_TAKEN`。
 - 前端把 `{ name, soul, token }` 存入 `localStorage['longshen.session.v1']`（读取经 `StoredSessionSchema.safeParse`）；刷新页面自动登录；socket 断开后按 600ms → 5s 退避自动重连并重发 token；登录被拒时停止重连、清掉本地凭据并回到登录界面。
@@ -69,7 +74,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
   - 刘锋·疾风：行动/Boss 魂力 ×1.12；
   - 原恩辉辉·精灵亲和：修炼 ×1.14；
   - 唐雨格·五行轮转：行动/Boss 魂力 ×1.08 + 魂币 ×1.08。
-- 登录页由 `HERO_KEYS` / `HERO_META` 生成 7 张卡片（`#heroes`，`aria-pressed` 随选中同步）；旧会话自动登录时自动选中蓝轩宇。`soulhint` 为定性提示，精确说明仍由 `welcome.soulPassive` 下发。
+- 登录页由 `HERO_KEYS` / `HERO_META` 生成 7 张卡片（`#heroes`，`aria-pressed` 随选中同步）；旧会话自动登录时自动选中蓝轩宇。`soulhint` 为定性提示，精确说明仍由 `welcome.soulPassive` 下发。登录界面（2026-12-19 重做）：科幻风星舰终端、`<title>` 与主标题为「斗罗世界」、账号 + 密码（含显示切换）、首次登录自动注册；详见计划 10。
 
 ### 魂技
 
@@ -189,7 +194,8 @@ node test/e2e.mjs http://127.0.0.1:8787
 - **命名**：原 `sky` 区「天空之城」改名 **「永恒之城」**（与史莱克城内的「天空之城」地标区分开）。改动点：`REGIONS.sky.name` / `spots[0]`、`BOSSES.sky.title`、`sky.png` 烘焙标题（`tools/map/patch_sky_title.py` 原位重绘为「永恒之城」）、Boss 图鉴 META、`sky.webp`。史莱克城里的「天空之城」地标保持不变。
 - **测试覆盖**：
   - `test/game.test.ts`：数值、回放、Boss（伤害榜/狂暴/最后一击）、等级门槛、武魂/七怪被动、魂技、行走网格、资源存在性、命名等（28 项）。
-  - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing`、`isWalkableCell`、`findWalkPath` 寻路/绕障/不可达）4 项；`pnpm test` 同时跑两份（共 32 项）。
+  - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing`、`isWalkableCell`、`findWalkPath` 寻路/绕障/不可达）4 项。
+  - `test/auth.test.ts`：密码哈希（随机盐/可验证/不存明文/坏格式安全）2 项；`pnpm test` 跑三份（共 34 项）。
   - `test/e2e.mjs`：双客户端冒烟——令牌/武魂被动/十区 Boss → roster 广播 → 世界频道 → 移动 → 攻 Boss 双端 boss 广播 → 传送 → 错误令牌 → 带令牌重连恢复坐标。
 - **资源**：`tools/map/gen_webp.py` 把地图源图 PNG 转无损 WebP（总计约 394KB → 134KB，约 34%），`game-data.ts` 的 `img` / `hubImage` 指向 `.webp`；PNG 作为源图保留给生成器。传送阵大图 `#hubimg` 改为 `loading="lazy"` + 首次打开传送阵时才设 `src`。
 - **安全头**：`public/_headers`（Workers Static Assets）设置 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`COOP`；`/art/*` 单独放宽内联样式脚本（图鉴页自包含），并给 `/map/*`、`/art/*` 加 `Cache-Control`。`public/robots.txt` 一并补上。

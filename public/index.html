@@ -3,31 +3,78 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>龙神星舰 · 斗罗世界</title>
-  <meta name="description" content="龙神星舰 · 斗罗世界：《终极斗罗》同人联机养成网页 Demo。十区大地图、万象传送阵、十位世界 Boss、像素魂师与武魂被动。" />
+  <title>斗罗世界</title>
+  <meta name="description" content="斗罗世界：《终极斗罗》同人联机养成网页 Demo。十区星图、七怪本命魂师、魂技与魂环、十位世界 Boss、万象传送阵。" />
   <meta name="theme-color" content="#070b13" />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="龙神星舰 · 斗罗世界" />
-  <meta property="og:description" content="《终极斗罗》同人联机养成网页 Demo：十区地图 / 万象传送阵 / 十位世界 Boss / 像素魂师。" />
+  <meta property="og:title" content="斗罗世界" />
+  <meta property="og:description" content="《终极斗罗》同人联机养成网页 Demo：十区星图 / 七怪本命魂师 / 魂技与魂环 / 十位世界 Boss / 万象传送阵。" />
   <meta property="og:image" content="/art/og-cover.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <section id="login" aria-label="登录">
-    <div class="card">
-      <h1>龙神星舰</h1>
-      <p class="sub">DOULUO WORLD · 斗罗世界</p>
-      <label for="name">魂师名讳</label>
-      <input id="name" maxlength="10" autocomplete="off" placeholder="输入你的名字" />
-      <label id="herolabel">本命魂师</label>
-      <div class="heroes" id="heroes" role="group" aria-labelledby="herolabel"></div>
-      <p class="soulhint" id="soulhint"></p>
-      <button type="button" id="enter">进 入 斗 罗 世 界</button>
-      <p class="tip" id="tip"></p>
-      <p class="foot">非商业同人作品 · 原著《斗罗大陆IV 终极斗罗》© 唐家三少</p>
+  <section id="login" aria-label="斗罗世界 · 登录">
+    <canvas id="starfield" aria-hidden="true"></canvas>
+    <div class="login-grid" aria-hidden="true"></div>
+    <div class="login-scan" aria-hidden="true"></div>
+    <div class="login-shell">
+      <div class="login-hud">
+        <span class="hud-tag"><i></i>DOULUO WORLD // 魂师终端</span>
+        <span class="hud-mid">SYS-ID 01 · 星舰链路</span>
+        <span class="hud-link"><b></b>LINK STABLE</span>
+      </div>
+      <div class="login-body">
+        <div class="login-hero">
+          <div class="emblem" aria-hidden="true">
+            <div class="emblem-ring ring-a"></div>
+            <div class="emblem-ring ring-b"></div>
+            <div class="emblem-ring ring-c"></div>
+            <div class="emblem-core">魂</div>
+            <span class="emblem-pip pip-a"></span>
+            <span class="emblem-pip pip-b"></span>
+          </div>
+          <p class="brand-kicker">STARSHIP ONLINE // 星舰已接入</p>
+          <h1>斗罗世界</h1>
+          <p class="brand-sub">十区星图已展开，魂环与龙魂在此交汇</p>
+          <ul class="brand-points">
+            <li><b>01</b><span>十区星图 · 逐格寻路</span></li>
+            <li><b>02</b><span>七怪本命 · 魂技与魂环</span></li>
+            <li><b>03</b><span>世界 Boss · 全舰协作</span></li>
+          </ul>
+          <p class="brand-meta">DEEP SPACE LINK<i></i>斗罗历 · 星舰 01</p>
+        </div>
+        <div class="login-panel">
+          <div class="panel-head">
+            <span class="panel-idx">/ ACCESS 01</span>
+            <h2>魂师登录</h2>
+            <span class="panel-state">AUTH</span>
+          </div>
+          <label for="account">账号</label>
+          <input id="account" maxlength="10" autocomplete="username" spellcheck="false" placeholder="输入账号（1–10 位）" />
+          <label for="password">密码</label>
+          <div class="pass-row">
+            <input id="password" type="password" maxlength="32" autocomplete="current-password" placeholder="输入密码（6–32 位）" />
+            <button type="button" id="eyebtn" aria-label="显示密码" aria-pressed="false" title="显示 / 隐藏密码">◉</button>
+          </div>
+          <div class="hero-head">
+            <label id="herolabel">本命魂师</label>
+            <span class="hero-note">首次登录时绑定 · 已有账号以存档为准</span>
+          </div>
+          <div class="heroes" id="heroes" role="group" aria-labelledby="herolabel"></div>
+          <p class="soulhint" id="soulhint"></p>
+          <button type="button" id="enter">登 录 星 舰</button>
+          <p class="tip" id="tip"></p>
+          <p class="foot">首次使用该账号会自动创建账号并绑定所选本命魂师 · 非商业同人作品 · 原著《斗罗大陆IV 终极斗罗》© 唐家三少</p>
+        </div>
+      </div>
+      <div class="login-status">
+        <span>ENCRYPTION · PBKDF2-SHA256</span>
+        <span class="status-bar"><i></i></span>
+        <span>DOULUO WORLD · v1.0</span>
+      </div>
     </div>
   </section>
 
@@ -118,7 +165,7 @@
       <div class="helpgrid">
         <section>
           <h4>怎么玩</h4>
-          <p>输入魂师名讳、选一位本命魂师（史莱克七怪：形象、被动与魂技各不相同）后进入。点地图空地会沿可行走格逐格寻路走过去——水域、岩浆与云海过不去；同区魂师以各自像素小人显示。</p>
+          <p>输入账号与密码（首次使用自动注册），选一位本命魂师（史莱克七怪：形象、被动与魂技各不相同）后登录。点地图空地会沿可行走格逐格寻路走过去——水域、岩浆与云海过不去；同区魂师以各自像素小人显示。</p>
         </section>
         <section>
           <h4>行动与冷却</h4>
@@ -142,7 +189,7 @@
         </section>
         <section>
           <h4>断线与恢复</h4>
-          <p>登录令牌存在这台浏览器里：刷新页面自动回到原角色，断线会自动重连。换浏览器或清除站点数据后，同名角色需原设备令牌才能继续。</p>
+          <p>首次使用某账号会自动注册（密码经 PBKDF2 加盐哈希保存），之后在不同设备也可用「账号 + 密码」登录。登录令牌存在这台浏览器里：刷新自动回到原角色，断线自动重连；清除站点数据后，用账号密码重新登录即可。旧式令牌存档仍走原设备自动登录。</p>
         </section>
       </div>
       <p class="helpfoot">想重看这份说明，点右上角的 <b>?</b> 即可。 · <a href="/art/shrek-seven.html" target="_blank" rel="noopener">史莱克七怪像素图鉴 / 原著魂技 →</a></p>

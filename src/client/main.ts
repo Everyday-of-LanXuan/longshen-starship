@@ -5,9 +5,10 @@ import type {
   ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, SkillId, SkillView, Soul,
   SoulPassive, StoredSession, TeleportView,
 } from '../contract.ts';
-import { HERO_KEYS, HERO_META, SoulSchema, StoredSessionSchema } from '../contract.ts';
+import { AUTH_RULES, HERO_KEYS, HERO_META, SoulSchema, StoredSessionSchema } from '../contract.ts';
 import { parseServerMessage } from './guards.ts';
 import { heroKeyOf, heroPortrait, heroSheet } from './heroes.ts';
+import { startStarfield } from './starfield.ts';
 import { findWalkPath, isWalkableCell, stepFacing, type Facing, type GridPoint } from './walk.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -45,7 +46,7 @@ let soul: Soul = 'xuanyu';
 
 const SESSION_KEY = 'longshen.session.v1';
 const HELP_KEY = 'longshen.help.seen';
-type SessionInfo = { name: string; soul: Soul; token?: string };
+type SessionInfo = { name: string; soul: Soul; token?: string; password?: string };
 let session: SessionInfo | null = null;
 let reconnectAttempts = 0;
 let reconnectTimer: number | undefined;
@@ -176,18 +177,51 @@ soulButtons.forEach((button) => {
 syncHeroButtons(heroButtonFor(soul));
 $('soulhint').textContent = heroHint(soul);
 
+const passwordInput = $('password') as HTMLInputElement;
+const eyebtn = $('eyebtn') as HTMLButtonElement;
+eyebtn.addEventListener('click', () => {
+  const show = passwordInput.type === 'password';
+  passwordInput.type = show ? 'text' : 'password';
+  eyebtn.setAttribute('aria-pressed', show ? 'true' : 'false');
+  eyebtn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  eyebtn.textContent = show ? '◎' : '◉';
+});
+
+function resetPasswordField(): void {
+  passwordInput.value = '';
+  passwordInput.type = 'password';
+  eyebtn.setAttribute('aria-pressed', 'false');
+  eyebtn.setAttribute('aria-label', '显示密码');
+  eyebtn.textContent = '◉';
+}
+
 $('enter').addEventListener('click', () => {
-  const name = ($('name') as HTMLInputElement).value.trim();
+  const name = ($('account') as HTMLInputElement).value.trim();
+  const password = passwordInput.value;
   if (!name) {
-    $('tip').textContent = '请输入魂师名讳。';
+    $('tip').textContent = '请输入账号。';
+    ($('account') as HTMLInputElement).focus();
+    return;
+  }
+  if (password.length < AUTH_RULES.passwordMin) {
+    $('tip').textContent = `请输入至少 ${AUTH_RULES.passwordMin} 位密码（首次登录将自动创建账号）。`;
+    passwordInput.focus();
     return;
   }
   ($('enter') as HTMLButtonElement).disabled = true;
   $('tip').textContent = '';
   reconnectStopped = false;
   reconnectAttempts = 0;
-  connect({ name, soul });
+  connect({ name, soul, password });
 });
+
+const pressEnter = (event: KeyboardEvent): void => {
+  if (event.key === 'Enter') ($('enter') as HTMLButtonElement).click();
+};
+$('account').addEventListener('keydown', pressEnter);
+$('password').addEventListener('keydown', pressEnter);
+
+startStarfield($('starfield') as HTMLCanvasElement);
 
 function scheduleReconnect(): void {
   if (reconnectTimer !== undefined || reconnectStopped) return;
@@ -212,6 +246,7 @@ function connect(sess: SessionInfo): void {
       name: sess.name,
       soul: sess.soul,
       ...(sess.token === undefined ? {} : { token: sess.token }),
+      ...(sess.password === undefined ? {} : { password: sess.password }),
     }));
   });
   socket.addEventListener('message', (event) => {
@@ -266,6 +301,7 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       $('app').hidden = false;
       ($('enter') as HTMLButtonElement).disabled = false;
       $('tip').textContent = '';
+      resetPasswordField();
       $('soulpassive').textContent = message.soulPassive.label;
       $('soulpassive').title = message.soulPassive.desc;
       {
@@ -318,7 +354,7 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       break;
     case 'error':
       toast(message.text, 'danger');
-      if (message.code === 'BAD_TOKEN' || message.code === 'NAME_TAKEN') {
+      if (message.code === 'BAD_TOKEN' || message.code === 'NAME_TAKEN' || message.code === 'BAD_CREDENTIALS') {
         // 登录被拒：停掉自动重连、清掉失效凭据，回到登录界面
         reconnectStopped = true;
         if (reconnectTimer !== undefined) {
@@ -331,6 +367,11 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
         state.socket = undefined;
         $('login').hidden = false;
         $('app').hidden = true;
+        ($('enter') as HTMLButtonElement).disabled = false;
+        $('tip').textContent = message.text;
+        resetPasswordField();
+        if (message.code === 'BAD_CREDENTIALS') passwordInput.focus();
+      } else if (!state.self && message.code === 'BAD_INPUT') {
         ($('enter') as HTMLButtonElement).disabled = false;
         $('tip').textContent = message.text;
       }
@@ -833,7 +874,7 @@ window.setInterval(() => {
 const storedSession = loadStoredSession();
 if (storedSession) {
   session = storedSession;
-  ($('name') as HTMLInputElement).value = storedSession.name;
+  ($('account') as HTMLInputElement).value = storedSession.name;
   soul = storedSession.soul;
   syncHeroButtons(heroButtonFor(storedSession.soul));
   $('soulhint').textContent = heroHint(storedSession.soul);
