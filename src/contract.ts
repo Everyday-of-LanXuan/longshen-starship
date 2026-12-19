@@ -11,6 +11,10 @@ export const RegionKeySchema = z.enum([
 ]);
 export type RegionKey = z.infer<typeof RegionKeySchema>;
 
+/** 可行走网格尺寸：十区统一 32×22（见 src/server/map-walkable.ts 与 tools/map/gen_walkable.py）。 */
+export const WALK_COLS = 32;
+export const WALK_ROWS = 22;
+
 export const SoulSchema = z.enum(['gold', 'silver', 'twin']);
 export type Soul = z.infer<typeof SoulSchema>;
 
@@ -95,6 +99,7 @@ export const RegionViewSchema = z.object({
   desc: z.string(),
   actions: z.array(ActionKeySchema),
   spots: z.array(z.string()).describe('区域地标列表，供前端展示'),
+  walkable: z.string().describe('可行走网格：WALK_COLS×WALK_ROWS 按行拼接，1 可走 / 0 阻挡'),
 });
 export type RegionView = z.infer<typeof RegionViewSchema>;
 

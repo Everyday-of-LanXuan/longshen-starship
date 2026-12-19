@@ -4,6 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>龙神星舰 · 斗罗世界</title>
+  <meta name="description" content="龙神星舰 · 斗罗世界：《终极斗罗》同人联机养成网页 Demo。十区大地图、万象传送阵、十位世界 Boss、像素魂师与武魂被动。" />
+  <meta name="theme-color" content="#070b13" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="龙神星舰 · 斗罗世界" />
+  <meta property="og:description" content="《终极斗罗》同人联机养成网页 Demo：十区地图 / 万象传送阵 / 十位世界 Boss / 像素魂师。" />
+  <meta property="og:image" content="/art/og-cover.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -14,10 +23,10 @@
       <label for="name">魂师名讳</label>
       <input id="name" maxlength="10" autocomplete="off" placeholder="输入你的名字" />
       <label>武魂</label>
-      <div class="souls" id="souls">
-        <button type="button" data-soul="gold" data-hint="金纹 · 生生不息：静心修炼收益更高" class="on">金纹蓝银草</button>
-        <button type="button" data-soul="silver" data-hint="银纹 · 聚财：魂币奖励更多">银纹蓝银草</button>
-        <button type="button" data-soul="twin" data-hint="双生 · 共鸣：行动与 Boss 魂力收益更高">双生</button>
+      <div class="souls" id="souls" role="group" aria-label="武魂">
+        <button type="button" data-soul="gold" aria-pressed="true" data-hint="金纹 · 生生不息：静心修炼收益更高" class="on">金纹蓝银草</button>
+        <button type="button" data-soul="silver" aria-pressed="false" data-hint="银纹 · 聚财：魂币奖励更多">银纹蓝银草</button>
+        <button type="button" data-soul="twin" aria-pressed="false" data-hint="双生 · 共鸣：行动与 Boss 魂力收益更高">双生</button>
       </div>
       <p class="soulhint" id="soulhint">金纹 · 生生不息：静心修炼收益更高</p>
       <button type="button" id="enter">进 入 斗 罗 世 界</button>
@@ -40,6 +49,7 @@
       <span class="stat">魂环 <b id="rings">0</b></span>
       <span class="soulpassive" id="soulpassive" title=""></span>
       <span class="spacer"></span>
+      <button type="button" class="helpbtn" id="helpbtn" aria-label="玩法说明" title="玩法说明">?</button>
     </header>
 
     <main>
@@ -77,7 +87,7 @@
         <section class="sect"><h3>世界频道</h3></section>
         <div id="chatlog"></div>
         <div class="chatbox">
-          <input id="chatinput" maxlength="120" placeholder="说点什么…" />
+          <input id="chatinput" maxlength="120" aria-label="世界频道消息" placeholder="说点什么…" />
           <button type="button" id="send">发送</button>
         </div>
       </aside>
@@ -89,7 +99,7 @@
     </footer>
   </div>
 
-  <div id="hub">
+  <div id="hub" role="dialog" aria-modal="true" aria-label="万象传送阵">
     <div class="frame">
       <button type="button" class="close" id="hubclose" aria-label="关闭">关闭 ✕</button>
       <img id="hubimg" alt="万象传送阵" />
@@ -98,6 +108,41 @@
   </div>
 
   <div id="toast" aria-live="polite"></div>
+
+  <div id="help" role="dialog" aria-modal="true" aria-labelledby="helptitle" hidden>
+    <div class="modal-frame">
+      <button type="button" class="modal-close" id="helpclose" aria-label="关闭玩法说明">关闭 ✕</button>
+      <h2 id="helptitle">斗罗世界 · 玩法说明</h2>
+      <div class="helpgrid">
+        <section>
+          <h4>怎么玩</h4>
+          <p>输入魂师名讳、选一座武魂（被动各不相同）后进入。点地图空地可以走过去——水域、岩浆与云海过不去；同区魂师以像素小人显示。</p>
+        </section>
+        <section>
+          <h4>行动与冷却</h4>
+          <p>右侧「行动」按钮触发修炼、委托、猎杀、探索等行动；有冷却的行动按钮会置灰并显示剩余秒数。魂力攒满升级，每 10 级凝聚一枚魂环；魂币用于传送阵与商铺淬炼。</p>
+        </section>
+        <section>
+          <h4>万象传送阵</h4>
+          <p>点「开启万象传送阵」→ 选一座星门：50 魂币 / 次、冷却 30 秒。区域有等级门槛（区域标签上写着「N 级起」），等级不足会被拦下。</p>
+        </section>
+        <section>
+          <h4>世界 Boss</h4>
+          <p>十区各有一位 Boss，地图上有立绘、右侧有血条。走到对应区域点「挑战…」即可出手；Boss 退潮后要等重生。Boss 奖励会吃武魂被动加成。</p>
+        </section>
+        <section>
+          <h4>武魂被动</h4>
+          <p>金纹：静心修炼更快；银纹：魂币奖励更多；双生：行动与 Boss 魂力更高。登录后顶栏会显示当前被动，鼠标悬停可看完整说明。</p>
+        </section>
+        <section>
+          <h4>断线与恢复</h4>
+          <p>登录令牌存在这台浏览器里：刷新页面自动回到原角色，断线会自动重连。换浏览器或清除站点数据后，同名角色需原设备令牌才能继续。</p>
+        </section>
+      </div>
+      <p class="helpfoot">想重看这份说明，点右上角的 <b>?</b> 即可。</p>
+    </div>
+  </div>
+
   <script type="module" src="/js/client/main.js"></script>
 </body>
 </html>

@@ -8,8 +8,9 @@ import type {
 import {
   ACTIONS, BOSSES, CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL,
   MOVE_BOUNDS, REGION_BY_KEY, RING_BASE_YEAR, RING_INTERVAL, RING_YEAR_SPREAD,
-  SETTLE_STEP_MS, SOUL_PASSIVES, START, TELEPORT, expNeed, titleOf,
+  SETTLE_STEP_MS, SOUL_PASSIVES, SPAWNS, START, TELEPORT, expNeed, titleOf,
 } from './game-data.ts';
+import { isWalkable } from './map-walkable.ts';
 
 export type Rng = () => number;
 
@@ -93,10 +94,13 @@ export function settle(record: PlayerRecord, now: number, rng: Rng): PlayerRecor
 }
 
 export function move(record: PlayerRecord, x: number, y: number): PlayerRecord {
+  const nx = clamp(x, MOVE_BOUNDS.min, MOVE_BOUNDS.max);
+  const ny = clamp(y, MOVE_BOUNDS.min, MOVE_BOUNDS.max);
+  if (!isWalkable(record.region, nx, ny)) return record;
   return {
     ...record,
-    x: clamp(x, MOVE_BOUNDS.min, MOVE_BOUNDS.max),
-    y: clamp(y, MOVE_BOUNDS.min, MOVE_BOUNDS.max),
+    x: nx,
+    y: ny,
   };
 }
 
@@ -208,8 +212,8 @@ export function teleport(record: PlayerRecord, region: RegionKey, now: number): 
     record: {
       ...record,
       region,
-      x: 0.5,
-      y: 0.55,
+      x: SPAWNS[region].x,
+      y: SPAWNS[region].y,
       cultivating: false,
       crystals: record.crystals - TELEPORT.cost,
       cooldowns: { ...record.cooldowns, teleport: now + TELEPORT.cooldownSec * 1000 },

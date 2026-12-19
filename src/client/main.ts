@@ -5,7 +5,7 @@ import type {
   ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, Soul, SoulPassive,
   StoredSession, TeleportView,
 } from '../contract.ts';
-import { SoulSchema, StoredSessionSchema } from '../contract.ts';
+import { SoulSchema, StoredSessionSchema, WALK_COLS, WALK_ROWS } from '../contract.ts';
 import { parseServerMessage } from './guards.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -40,6 +40,7 @@ const state: State = { regions: [], roster: [], chat: [], bosses: [] };
 let soul: Soul = 'gold';
 
 const SESSION_KEY = 'longshen.session.v1';
+const HELP_KEY = 'longshen.help.seen';
 type SessionInfo = { name: string; soul: Soul; token?: string };
 let session: SessionInfo | null = null;
 let reconnectAttempts = 0;
@@ -92,11 +93,11 @@ function cooldownLeft(action: string): number {
 const BOSS_SPOTS: Record<RegionKey, { x: number; y: number }> = {
   plain: { x: 0.53, y: 0.76 },
   shrek: { x: 0.23, y: 0.72 },
-  forest: { x: 0.56, y: 0.72 },
+  forest: { x: 0.25, y: 0.3 },
   ice: { x: 0.73, y: 0.42 },
   sky: { x: 0.53, y: 0.42 },
   battle: { x: 0.48, y: 0.8 },
-  swamp: { x: 0.46, y: 0.55 },
+  swamp: { x: 0.54, y: 0.22 },
   volcano: { x: 0.82, y: 0.47 },
   sea: { x: 0.4, y: 0.47 },
   abyss: { x: 0.53, y: 0.27 },
@@ -124,7 +125,10 @@ soulButtons.forEach((button) => {
   button.addEventListener('click', () => {
     const picked = SoulSchema.safeParse(button.dataset.soul);
     if (picked.success) soul = picked.data;
-    soulButtons.forEach((item) => item.classList.toggle('on', item === button));
+    soulButtons.forEach((item) => {
+      item.classList.toggle('on', item === button);
+      item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
+    });
     const hint = button.dataset.hint;
     if (hint !== undefined) $('soulhint').textContent = hint;
   });
@@ -221,6 +225,7 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       renderChatAll();
       render();
       buildHub();
+      maybeOpenHelp();
       break;
     case 'state':
       state.self = message.self;
@@ -277,6 +282,13 @@ function currentRegion(): RegionView | undefined {
   return state.regions.find((region) => region.key === state.self?.region);
 }
 
+/** 与 server 的 isWalkable 同规则：地图点击落在阻挡格就不移动。 */
+function isWalkableSpot(region: RegionView, x: number, y: number): boolean {
+  const cx = Math.min(WALK_COLS - 1, Math.max(0, Math.floor(x * WALK_COLS)));
+  const cy = Math.min(WALK_ROWS - 1, Math.max(0, Math.floor(y * WALK_ROWS)));
+  return region.walkable[cy * WALK_COLS + cx] === '1';
+}
+
 function render(): void {
   const self = state.self;
   if (!self) return;
@@ -291,7 +303,10 @@ function render(): void {
   $('rings').textContent = String(self.rings.length);
 
   const image = $('zoneimg') as HTMLImageElement;
-  if (image.getAttribute('src') !== region.img) image.src = region.img;
+  if (image.getAttribute('src') !== region.img) {
+    image.src = region.img;
+    image.alt = `${region.name}区域地图`;
+  }
   $('zonelabel').innerHTML = `${esc(region.name)}<small>${esc(region.sub)} · ${esc(region.lv)}</small>`;
   $('rdesc').textContent = region.desc;
   renderSpots(region);
@@ -516,6 +531,42 @@ function toast(text: string, level: 'info' | 'success' | 'danger' = 'info'): voi
   setTimeout(() => item.remove(), 3000);
 }
 
+/* ------------------------------ 玩法说明 ------------------------------ */
+
+let helpReturnFocus: HTMLElement | null = null;
+
+function openHelp(): void {
+  helpReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  $('help').hidden = false;
+  $('helpclose').focus();
+}
+
+function closeHelp(): void {
+  $('help').hidden = true;
+  helpReturnFocus?.focus();
+  helpReturnFocus = null;
+}
+
+/** 首次登录自动弹一次玩法说明；之后点顶栏 ? 重看。 */
+function maybeOpenHelp(): void {
+  try {
+    if (localStorage.getItem(HELP_KEY) === '1') return;
+    localStorage.setItem(HELP_KEY, '1');
+    openHelp();
+  } catch {
+    return;
+  }
+}
+
+$('helpbtn').addEventListener('click', openHelp);
+$('helpclose').addEventListener('click', closeHelp);
+$('help').addEventListener('click', (event) => {
+  if (event.target === $('help')) closeHelp();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('help').hidden) closeHelp();
+});
+
 /* ------------------------------ 传送阵 ------------------------------ */
 
 function buildHub(): void {
@@ -533,6 +584,7 @@ function buildHub(): void {
     button.style.left = `${50 + Math.cos(angle) * 0.3809 * 100}%`;
     button.style.top = `${50 + Math.sin(angle) * 0.3560 * 100}%`;
     button.title = `${region.name} · ${region.lv}`;
+    button.setAttribute('aria-label', `${region.name}（${region.lv}）`);
     button.addEventListener('click', () => {
       send({ type: 'teleport', region: key });
       $('hub').classList.remove('on');
@@ -575,6 +627,11 @@ function sendChat(): void {
   const rect = image.getBoundingClientRect();
   const x = (event.clientX - rect.left) / rect.width;
   const y = (event.clientY - rect.top) / rect.height;
+  const region = currentRegion();
+  if (!region || !isWalkableSpot(region, x, y)) {
+    toast('那里走不过去：水域、岩浆与云海会挡住去路。');
+    return;
+  }
   send({ type: 'move', x, y });
 });
 

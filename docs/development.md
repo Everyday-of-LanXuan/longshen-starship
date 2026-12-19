@@ -60,6 +60,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 2. `public/map/regions/<key>.png` 放入地图（史莱克城大图由 `tools/map/gen_shrek_city.py` 生成：68×44 格、3 倍输出 3264×2112）；
 3. `src/contract.ts`：`RegionKeySchema` 增加枚举值；
 4. `test/game.test.ts`：补一条区域行动或传送的数值断言。
+5. `tools/map/gen_walkable.py`：在 `SPAWNS` 与规则里补上新区域并重跑，生成 `src/server/map-walkable.ts`（同时 `game-data.ts` 的 `SPAWNS` 也要补）。
 
 `RegionView.spots` 是区域地标列表（如史莱克城的史莱克学院、海神阁、海神湖、唐门、传灵塔、斗兽场、商铺街、拍卖行、天空之城），
 前端以标签形式展示；`actions` 里可用的行动决定右侧按钮。
@@ -100,6 +101,18 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 - 规则：`makeBoss(region, now)` / `settleBoss(region, boss, now)` 按区取 `BOSSES`；`hitBoss(record, boss, now, rng)` 用 `record.region` 的 Boss 数值结算（伤害、冷却、奖励、重生）；`cooldowns.boss` 为每区独立冷却。
 - 前端：`renderBoss()` 按当前区 Boss 设置 `#bossname` / `#bosssub` / `#bosssprite` / `#bosshplabel` 与 HP；`dead` 时加 `.dead`（置灰停帧、0 血条、「已退潮 · 等待再临」）。`renderMarkers()` 在当前区地图的 `BOSS_SPOTS` 位置叠加 `bossmarker` 待机立绘，死亡隐藏；`flashBoss()` 受击抖动 0.28s。
 - 测试：`test/game.test.ts` 覆盖十区 Boss 配置、深渊圣君数值快照、按区结算伤害/冷却、击退奖励与重生倒计时。
+
+## 前端体验与无障碍（P2）
+
+- **可行走网格（碰撞）**：`tools/map/gen_walkable.py` 从各地图按颜色 / 几何生成 32×22 网格 → `src/server/map-walkable.ts`（`WALKABLE`、`isWalkable(region,x,y)`）；`WALK_COLS/ROWS` 在 `contract.ts`，网格随 `RegionView.walkable` 下发。
+  - 规则：plain / battle / swamp / abyss 全图可走；forest 水域（青蓝）、ice 冰湖、sea 海水、volcano 岩浆按颜色识别；sky 只留浮空岛（云海与底部岩体阻挡）；shrek 只留城墙内（顶部天空带、四周外侧、海神湖水面阻挡）。
+  - `game.ts` 的 `move()` 目标落在阻挡格时原地不动；客户端 `isWalkableSpot()` 点击先过滤并 toast「那里走不过去…」。
+  - `SPAWNS`（`game-data.ts`）：传送到各区的落点；落日火山默认中心是岩浆，落点改左侧岩地（0.22, 0.55），生成器同步强制出生点 3×3 可走。
+- **玩法说明弹窗**：`public/index.html` 的 `#help`（角色/行动冷却/传送阵/世界 Boss/武魂被动/断线恢复）；首次登录自动弹出（`localStorage['longshen.help.seen']`），之后点顶栏 `?` 重看；支持 Esc、点遮罩、关闭按钮，关闭后焦点归还触发按钮。
+- **分享与品牌**：`tools/art/gen_branding.py` 生成 `public/favicon.png`、`apple-touch-icon.png`、`art/og-cover.png`；`index.html` 增加 description / theme-color / icon / og / twitter 元信息。
+- **Boss 地图立绘**：`BOSS_SPOTS` 调整（forest 移到魂兽祭坛、swamp 移到古墓群、volcano 保留火灵祭坛等）；地图立绘由 144×192 缩为 **96×128**（`boss-idle-map`，面板仍 2× 144×192），并压到小人与标签之下（`.bossmarker z-index:1` / `.marker z-index:2`）。
+- **无障碍与动效**：`zoneimg` 的 alt 随区域更新（`X区域地图`）；武魂按钮 `aria-pressed`、武魂组 `role=group/aria-label`、传送热点 `aria-label=区域名（等级）`、聊天输入 `aria-label`、help/hub `role=dialog`；`:focus-visible` 金色焦点环；`prefers-reduced-motion` 下停用走路/Boss 待机/受击动画与位移过渡。
+- 测试新增：可行走网格长度、出生点可走、海面 / 岩浆阻挡、传送落点 = `SPAWNS`（共 21 项）。
 
 ## 本地检查
 

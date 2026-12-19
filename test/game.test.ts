@@ -8,11 +8,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-  addSoulExp, createPlayer, doAction, hitBoss, makeBoss, settle, settleBoss, teleport,
+  addSoulExp, createPlayer, doAction, hitBoss, makeBoss, move, settle, settleBoss, teleport,
 } from '../src/server/game.ts';
 import {
-  BOSSES, REGIONS, SETTLE_STEP_MS, TELEPORT, expNeed, titleOf,
+  BOSSES, REGIONS, SETTLE_STEP_MS, SPAWNS, TELEPORT, expNeed, titleOf,
 } from '../src/server/game-data.ts';
+import { isWalkable } from '../src/server/map-walkable.ts';
+import { WALK_COLS, WALK_ROWS } from '../src/contract.ts';
 
 /** 固定种子 LCG：单测不允许使用 Math.random。 */
 function lcg(seed: number): () => number {
@@ -210,6 +212,27 @@ test('区域等级门槛：等级不足不能传送', () => {
   assert.equal(ok.code, undefined);
   assert.equal(ok.record.region, 'abyss');
   assert.equal(REGIONS.find((region) => region.key === 'abyss')?.minLevel, 12);
+});
+
+test('可行走网格：水域与岩浆阻挡，出生点可走', () => {
+  for (const region of REGIONS) {
+    assert.equal(region.walkable.length, WALK_COLS * WALK_ROWS, `${region.key} 网格长度不对`);
+    const spawn = SPAWNS[region.key];
+    assert.equal(isWalkable(region.key, spawn.x, spawn.y), true, `${region.key} 出生点不可走`);
+  }
+  // 海神岛可走，海面不可走
+  const sea = { ...createPlayer('蓝轩宇', 'twin', 0), region: 'sea' as const };
+  assert.equal(move(sea, 0.5, 0.5).x, 0.5);
+  assert.equal(move(sea, 0.2, 0.8).x, sea.x);
+  // 落日火山：出生点岩地可走，中央岩浆不可走
+  const volcano = { ...createPlayer('蓝轩宇', 'twin', 0), region: 'volcano' as const, ...SPAWNS.volcano };
+  assert.equal(move(volcano, 0.22, 0.55).x, 0.22);
+  assert.equal(move(volcano, 0.5, 0.55).x, 0.22);
+  // 传送落点用 SPAWNS
+  const high = { ...createPlayer('蓝轩宇', 'twin', 0), level: 20 };
+  const landed = teleport(high, 'volcano', 0);
+  assert.equal(landed.record.x, SPAWNS.volcano.x);
+  assert.equal(landed.record.y, SPAWNS.volcano.y);
 });
 
 test('武魂被动：金纹修炼、银纹魂币、双生行动魂力', () => {
