@@ -3,12 +3,13 @@
  * 不读时钟、不读随机数：now 与 rng 一律由调用方传入（CLAUDE.md 铁律 5）。
  */
 import type {
-  ActionKey, BossRecord, PlayerRecord, RegionKey, Ring, Soul,
+  ActionKey, BossRecord, PlayerRecord, RegionKey, Ring, SkillId, Soul,
 } from '../contract.ts';
 import {
-  ACTIONS, BOSSES, CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL,
-  MOVE_BOUNDS, REGION_BY_KEY, RING_BASE_YEAR, RING_INTERVAL, RING_YEAR_SPREAD,
-  SETTLE_STEP_MS, SOUL_PASSIVES, SPAWNS, START, TELEPORT, expNeed, titleOf,
+  ACTIONS, BOSSES, BOSS_ENRAGE_DAMAGE_MUL, BOSS_ENRAGE_RATIO, BOSS_FINISH_BONUS,
+  CULTIVATE_BASE, CULTIVATE_PER_LEVEL, LIMITS, MAX_LEVEL, MOVE_BOUNDS, REGION_BY_KEY,
+  RING_BASE_YEAR, RING_INTERVAL, RING_YEAR_SPREAD, SETTLE_STEP_MS, SKILL_BY_ID, SKILLS,
+  SOUL_PASSIVES, SPAWNS, START, TELEPORT, expNeed, heroOf, titleOf,
 } from './game-data.ts';
 import { isWalkable } from './map-walkable.ts';
 
@@ -132,6 +133,7 @@ export function doAction(record: PlayerRecord, action: ActionKey, now: number, r
   }
 
   const spec = ACTIONS[action];
+  const passive = SOUL_PASSIVES[record.soul];
   const readyAt = record.cooldowns[action] ?? 0;
   if (readyAt > now) {
     const seconds = Math.ceil((readyAt - now) / 1000);
@@ -151,14 +153,13 @@ export function doAction(record: PlayerRecord, action: ActionKey, now: number, r
     };
   }
 
-  const passive = SOUL_PASSIVES[record.soul];
   const exp = Math.round((spec.exp + record.level * spec.expPerLevel) * (passive.actionExpMul ?? 1));
   const crystals = Math.round((spec.crystals + record.level * spec.crystalsPerLevel) * (passive.crystalMul ?? 1)) - cost;
   let next = addSoulExp(record, exp, rng);
   next = {
     ...next,
     crystals: next.crystals + crystals,
-    cooldowns: { ...next.cooldowns, [action]: now + spec.cooldownMs },
+    cooldowns: { ...next.cooldowns, [action]: now + Math.round(spec.cooldownMs * (passive.cooldownMul ?? 1)) },
     stats: {
       ...next.stats,
       missions: next.stats.missions + (action === 'mission' ? 1 : 0),
@@ -239,9 +240,61 @@ export function makeBoss(region: RegionKey, now: number): BossRecord {
 export type BossOutcome = {
   record: PlayerRecord;
   boss: BossRecord;
-  code?: 'COOLDOWN' | 'ALREADY_DONE';
+  code?: 'COOLDOWN' | 'ALREADY_DONE' | 'SKILL_LOCKED' | 'NO_SOUL_POWER';
   notice?: { level: 'info' | 'success' | 'danger'; text: string };
+  /** 本次造成的最终伤害（含被动/狂暴倍率），供测试与展示 */
+  damage?: number;
 };
+
+type StrikeResult = {
+  record: PlayerRecord;
+  boss: BossRecord;
+  damage: number;
+  dead: boolean;
+  rewardExp: number;
+  rewardCrystals: number;
+};
+
+/**
+ * 一次 Boss 受击的统一结算：狂暴/被动伤害倍率、伤害榜、最后一击与击杀奖励。
+ * 冷却/魂力消耗/统计由调用方在 prepared 记录里先处理。
+ */
+function strikeBoss(
+  record: PlayerRecord,
+  boss: BossRecord,
+  rawDamage: number,
+  now: number,
+  rng: Rng,
+): StrikeResult {
+  const spec = BOSSES[record.region];
+  const passive = SOUL_PASSIVES[record.soul];
+  const enraged = boss.hp > 0 && boss.hp / boss.maxHp <= BOSS_ENRAGE_RATIO;
+  const damage = Math.round(rawDamage * (passive.bossDamageMul ?? 1) * (enraged ? BOSS_ENRAGE_DAMAGE_MUL : 1));
+  const applied = Math.min(boss.hp, damage);
+  const hp = boss.hp - applied;
+  const dead = hp === 0;
+  const damageMap = { ...(boss.damage ?? {}) };
+  damageMap[record.name] = (damageMap[record.name] ?? 0) + applied;
+  const nextBoss: BossRecord = dead
+    ? { ...boss, hp: 0, damage: damageMap, killer: record.name, dead: true, respawnAt: now + spec.respawnMs }
+    : { ...boss, hp, damage: damageMap };
+
+  let nextRecord = record;
+  let rewardExp = 0;
+  let rewardCrystals = 0;
+  if (dead) {
+    rewardExp = Math.round(spec.rewardExp * (passive.actionExpMul ?? 1))
+      + Math.round(BOSS_FINISH_BONUS.exp * (passive.actionExpMul ?? 1));
+    rewardCrystals = Math.round(spec.rewardCrystals * (passive.crystalMul ?? 1))
+      + Math.round(BOSS_FINISH_BONUS.crystals * (passive.crystalMul ?? 1));
+    nextRecord = addSoulExp(
+      { ...nextRecord, crystals: nextRecord.crystals + rewardCrystals },
+      rewardExp,
+      rng,
+    );
+  }
+  return { record: nextRecord, boss: nextBoss, damage, dead, rewardExp, rewardCrystals };
+}
 
 export function hitBoss(
   record: PlayerRecord,
@@ -250,6 +303,7 @@ export function hitBoss(
   rng: Rng,
 ): BossOutcome {
   const spec = BOSSES[record.region];
+  const passive = SOUL_PASSIVES[record.soul];
   const readyAt = record.cooldowns['boss'] ?? 0;
   if (readyAt > now) {
     return { record, boss, code: 'COOLDOWN', notice: { level: 'danger', text: '出手太快了。' } };
@@ -263,37 +317,110 @@ export function hitBoss(
     };
   }
 
-  const damage = spec.damageBase + record.level * spec.damagePerLevel
+  const rawDamage = spec.damageBase + record.level * spec.damagePerLevel
     + Math.floor(rng() * spec.damageSpread);
-  const hp = Math.max(0, boss.hp - damage);
-  const dead = hp === 0;
-  const nextBoss: BossRecord = dead
-    ? { ...boss, hp, dead: true, respawnAt: now + spec.respawnMs }
-    : { ...boss, hp };
-
-  let nextRecord: PlayerRecord = {
+  const prepared: PlayerRecord = {
     ...record,
-    cooldowns: { ...record.cooldowns, boss: now + spec.cooldownMs },
+    cooldowns: {
+      ...record.cooldowns,
+      boss: now + Math.round(spec.cooldownMs * (passive.cooldownMul ?? 1)),
+    },
     stats: { ...record.stats, bossHits: record.stats.bossHits + 1 },
   };
-
-  const passive = SOUL_PASSIVES[record.soul];
-  const rewardExp = Math.round(spec.rewardExp * (passive.actionExpMul ?? 1));
-  const rewardCrystals = Math.round(spec.rewardCrystals * (passive.crystalMul ?? 1));
-  if (dead) {
-    nextRecord = addSoulExp(
-      { ...nextRecord, crystals: nextRecord.crystals + rewardCrystals },
-      rewardExp,
-      rng,
-    );
-  }
+  const hit = strikeBoss(prepared, boss, rawDamage, now, rng);
 
   return {
-    record: nextRecord,
-    boss: nextBoss,
-    notice: dead
-      ? { level: 'success', text: `你击退了${spec.name}，魂币 +${rewardCrystals}。` }
-      : { level: 'info', text: `对${spec.name}造成 ${damage} 点伤害。` },
+    record: hit.record,
+    boss: hit.boss,
+    damage: hit.damage,
+    notice: hit.dead
+      ? {
+        level: 'success',
+        text: `你击败了${spec.name}！最后一击奖励：魂力 +${hit.rewardExp}，魂币 +${hit.rewardCrystals}。`,
+      }
+      : { level: 'info', text: `对${spec.name}造成 ${hit.damage} 点伤害。` },
+  };
+}
+
+/** 施放本命魂技：仅当前区域 Boss 战可用；消耗魂力、走独立冷却、吃 Boss 伤害被动。 */
+export function useSkill(
+  record: PlayerRecord,
+  skillId: SkillId,
+  boss: BossRecord,
+  now: number,
+  rng: Rng,
+): BossOutcome {
+  const spec = SKILL_BY_ID.get(skillId);
+  const hero = heroOf(record.soul);
+  if (!spec || !SKILLS[hero].some((item) => item.id === skillId)) {
+    return { record, boss, code: 'SKILL_LOCKED', notice: { level: 'danger', text: '这不是你的魂技。' } };
+  }
+  if (record.level < spec.unlockLevel) {
+    return {
+      record,
+      boss,
+      code: 'SKILL_LOCKED',
+      notice: { level: 'danger', text: `【${spec.name}】需达到 ${spec.unlockLevel} 级解锁。` },
+    };
+  }
+  const readyAt = record.cooldowns[spec.id] ?? 0;
+  if (readyAt > now) {
+    const seconds = Math.ceil((readyAt - now) / 1000);
+    return {
+      record,
+      boss,
+      code: 'COOLDOWN',
+      notice: { level: 'danger', text: `【${spec.name}】冷却中，尚需 ${seconds} 秒。` },
+    };
+  }
+  const bossSpec = BOSSES[record.region];
+  if (boss.dead) {
+    return {
+      record,
+      boss,
+      code: 'ALREADY_DONE',
+      notice: { level: 'info', text: `${bossSpec.name}尚未降临。` },
+    };
+  }
+  if (record.exp < spec.cost) {
+    return {
+      record,
+      boss,
+      code: 'NO_SOUL_POWER',
+      notice: {
+        level: 'danger',
+        text: `魂力不足，施放【${spec.name}】需要 ${spec.cost} 点魂力（当前 ${Math.floor(record.exp)}）。`,
+      },
+    };
+  }
+
+  const passive = SOUL_PASSIVES[record.soul];
+  const rawDamage = spec.damageBase + record.level * spec.damagePerLevel
+    + Math.floor(rng() * spec.damageSpread);
+  const prepared: PlayerRecord = {
+    ...record,
+    exp: record.exp - spec.cost,
+    cooldowns: {
+      ...record.cooldowns,
+      [spec.id]: now + Math.round(spec.cooldownMs * (passive.cooldownMul ?? 1)),
+    },
+    stats: { ...record.stats, bossHits: record.stats.bossHits + 1 },
+  };
+  const hit = strikeBoss(prepared, boss, rawDamage, now, rng);
+
+  return {
+    record: hit.record,
+    boss: hit.boss,
+    damage: hit.damage,
+    notice: hit.dead
+      ? {
+        level: 'success',
+        text: `你以【${spec.name}】击败了${bossSpec.name}！最后一击奖励：魂力 +${hit.rewardExp}，魂币 +${hit.rewardCrystals}。`,
+      }
+      : {
+        level: 'info',
+        text: `施放【${spec.name}】，对${bossSpec.name}造成 ${hit.damage} 点伤害（魂力 -${spec.cost}）。`,
+      },
   };
 }
 

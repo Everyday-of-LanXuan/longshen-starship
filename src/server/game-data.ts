@@ -2,8 +2,17 @@
  * 数值层：所有等级、区域、传送、委托、掉落与冷却常量只在这里。
  * 改平衡先改本文件并同步测试，不要在 handler 或前端里写数字。
  */
-import type { ActionKey, RegionKey, RegionView, Soul, TeleportView } from '../contract.ts';
+import type {
+  ActionKey, HeroKey, RegionKey, RegionView, SkillId, Soul, TeleportView,
+} from '../contract.ts';
+import { HeroKeySchema } from '../contract.ts';
 import { WALKABLE } from './map-walkable.ts';
+
+/** 本命魂师：七怪键即自身；旧档 gold / silver / twin 视为蓝轩宇。 */
+export function heroOf(soul: Soul): HeroKey {
+  const parsed = HeroKeySchema.safeParse(soul);
+  return parsed.success ? parsed.data : 'xuanyu';
+}
 
 /* ------------------------------ 等级 ------------------------------ */
 
@@ -72,6 +81,10 @@ export type SoulPassiveSpec = {
   actionExpMul?: number;
   /** 魂币奖励的倍率 */
   crystalMul?: number;
+  /** 对世界 Boss 的伤害倍率（普攻与魂技都生效） */
+  bossDamageMul?: number;
+  /** 行动与 Boss 出手的冷却倍率（<1 为缩短） */
+  cooldownMul?: number;
 };
 
 export const SOUL_PASSIVES: Record<Soul, SoulPassiveSpec> = {
@@ -90,7 +103,100 @@ export const SOUL_PASSIVES: Record<Soul, SoulPassiveSpec> = {
     desc: '委托、猎杀、探索、斗兽场与 Boss 的魂力收益 +8%。',
     actionExpMul: 1.08,
   },
+  // ---- 七怪本命魂师被动（P4） ----
+  xuanyu: {
+    label: '龙神血脉',
+    desc: '修炼与行动的魂力收益 +6%。',
+    cultivateExpMul: 1.06,
+    actionExpMul: 1.06,
+  },
+  baixiu: {
+    label: '冰潮',
+    desc: '对世界 Boss 的伤害 +12%。',
+    bossDamageMul: 1.12,
+  },
+  lanmeng: {
+    label: '冰雪',
+    desc: '行动与 Boss 出手的冷却时间 -12%。',
+    cooldownMul: 0.88,
+  },
+  qianlei: {
+    label: '召唤金钱',
+    desc: '所有魂币奖励 +18%。',
+    crystalMul: 1.18,
+  },
+  liufeng: {
+    label: '疾风',
+    desc: '行动与 Boss 的魂力收益 +12%。',
+    actionExpMul: 1.12,
+  },
+  yuanen: {
+    label: '精灵亲和',
+    desc: '静心修炼的魂力收益 +14%。',
+    cultivateExpMul: 1.14,
+  },
+  tangyu: {
+    label: '五行轮转',
+    desc: '行动与 Boss 的魂力收益 +8%，魂币奖励 +8%。',
+    actionExpMul: 1.08,
+    crystalMul: 1.08,
+  },
 };
+
+/* ------------------------------ 魂技 ------------------------------ */
+
+export type SkillSpec = {
+  id: SkillId;
+  name: string;
+  desc: string;
+  /** 解锁等级：1 级用基础魂技，10 级（凝聚第一枚魂环）解锁更强魂技 */
+  unlockLevel: number;
+  /** 施放消耗的魂力（exp） */
+  cost: number;
+  cooldownMs: number;
+  damageBase: number;
+  damagePerLevel: number;
+  damageSpread: number;
+};
+
+/**
+ * 七怪各两个代表魂技（名字取自原著；数值为网页 Demo 的游戏化演绎）。
+ * 只在当前区域的世界 Boss 战里施放；伤害吃「冰潮」等 bossDamageMul 与狂暴倍率。
+ */
+export const SKILLS: Record<HeroKey, readonly SkillSpec[]> = {
+  xuanyu: [
+    { id: 'xuanyu_roar', name: '龙神咆哮', desc: '风元素与黄金龙吼合鸣，对当前世界 Boss 造成重击。', unlockLevel: 1, cost: 12, cooldownMs: 8_000, damageBase: 140, damagePerLevel: 34, damageSpread: 36 },
+    { id: 'xuanyu_breath', name: '九元素龙息', desc: '九种元素汇于一息，轰向当前世界 Boss。', unlockLevel: 10, cost: 30, cooldownMs: 18_000, damageBase: 400, damagePerLevel: 84, damageSpread: 60 },
+  ],
+  baixiu: [
+    { id: 'baixiu_tide', name: '冰潮', desc: '极寒冰潮拍向 Boss，附带刺骨寒意。', unlockLevel: 1, cost: 12, cooldownMs: 8_000, damageBase: 150, damagePerLevel: 34, damageSpread: 36 },
+    { id: 'baixiu_dance', name: '天魔舞天机', desc: '天魔舞动，冰与暗的力量席卷 Boss。', unlockLevel: 10, cost: 30, cooldownMs: 18_000, damageBase: 430, damagePerLevel: 86, damageSpread: 60 },
+  ],
+  lanmeng: [
+    { id: 'lanmeng_snow', name: '雪女降临', desc: '冰天雪女降临，召来暴雪重创 Boss。', unlockLevel: 1, cost: 12, cooldownMs: 9_000, damageBase: 135, damagePerLevel: 32, damageSpread: 34 },
+    { id: 'lanmeng_zero', name: '绝对零度', desc: '将一切冻结的极寒，Boss 亦难幸免。', unlockLevel: 10, cost: 30, cooldownMs: 20_000, damageBase: 390, damagePerLevel: 82, damageSpread: 58 },
+  ],
+  qianlei: [
+    { id: 'qianlei_gate', name: '召唤之门', desc: '打开召唤之门，接引魂兽扑向 Boss。', unlockLevel: 1, cost: 12, cooldownMs: 10_000, damageBase: 160, damagePerLevel: 36, damageSpread: 40 },
+    { id: 'qianlei_legion', name: '比蒙军团召唤', desc: '九扇光门齐开，比蒙军团踏向 Boss。', unlockLevel: 10, cost: 30, cooldownMs: 22_000, damageBase: 450, damagePerLevel: 90, damageSpread: 64 },
+  ],
+  liufeng: [
+    { id: 'liufeng_rift', name: '次元裂隙', desc: '白龙王枪撕开次元裂隙，瞬袭 Boss。', unlockLevel: 1, cost: 10, cooldownMs: 6_000, damageBase: 115, damagePerLevel: 28, damageSpread: 28 },
+    { id: 'liufeng_fall', name: '舍身白龙陨', desc: '燃烧血脉的拼命一击，白龙陨落般砸向 Boss。', unlockLevel: 10, cost: 26, cooldownMs: 16_000, damageBase: 360, damagePerLevel: 78, damageSpread: 54 },
+  ],
+  yuanen: [
+    { id: 'yuanen_drum', name: '雷灵战鼓', desc: '雷灵战鼓擂响，天罚落向 Boss。', unlockLevel: 1, cost: 12, cooldownMs: 9_000, damageBase: 145, damagePerLevel: 34, damageSpread: 36 },
+    { id: 'yuanen_war', name: '斗灵战神', desc: '精灵王弓拉满，斗灵战神之力贯注一箭。', unlockLevel: 10, cost: 28, cooldownMs: 18_000, damageBase: 410, damagePerLevel: 84, damageSpread: 60 },
+  ],
+  tangyu: [
+    { id: 'tangyu_dun', name: '五行遁法', desc: '借五行之力遁至 Boss 身侧，五色神光轰落。', unlockLevel: 1, cost: 12, cooldownMs: 8_000, damageBase: 140, damagePerLevel: 33, damageSpread: 36 },
+    { id: 'tangyu_slash', name: '天地斩', desc: '麒麟之力汇于一斩，天地为之变色。', unlockLevel: 10, cost: 30, cooldownMs: 18_000, damageBase: 420, damagePerLevel: 86, damageSpread: 60 },
+  ],
+};
+
+const allSkills: SkillSpec[] = [];
+for (const list of Object.values(SKILLS)) allSkills.push(...list);
+export const SKILL_BY_ID: ReadonlyMap<SkillId, SkillSpec> = new Map(allSkills.map((spec) => [spec.id, spec]));
 
 export const MOVE_BOUNDS = { min: 0.04, max: 0.96 } as const;
 
@@ -275,6 +381,14 @@ export const BOSSES: Record<RegionKey, BossSpec> = {
     cooldownMs: 1000, rewardExp: 300, rewardCrystals: 200,
   },
 };
+
+/** 最后一击奖励（击杀 Boss 的玩家额外获得；吃对应被动倍率）。 */
+export const BOSS_FINISH_BONUS = { exp: 25, crystals: 20 } as const;
+/** Boss 狂暴阶段：生命 ≤ 50% 时进入「狂暴」，玩家伤害 ×1.2（破绽大开）。 */
+export const BOSS_ENRAGE_RATIO = 0.5;
+export const BOSS_ENRAGE_DAMAGE_MUL = 1.2;
+/** 伤害榜最多展示前 N 名。 */
+export const BOSS_DAMAGE_BOARD_SIZE = 5;
 
 /* ------------------------------ 边界 ------------------------------ */
 

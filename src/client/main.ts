@@ -2,12 +2,13 @@
  * 前端入口：渲染与交互。只做契约 + 守卫，不复制业务规则。
  */
 import type {
-  ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, Soul, SoulPassive,
-  StoredSession, TeleportView,
+  ActionKey, BossState, RegionKey, RegionView, RosterEntry, SelfState, SkillId, SkillView, Soul,
+  SoulPassive, StoredSession, TeleportView,
 } from '../contract.ts';
-import { SoulSchema, StoredSessionSchema } from '../contract.ts';
+import { HERO_KEYS, HERO_META, SoulSchema, StoredSessionSchema } from '../contract.ts';
 import { parseServerMessage } from './guards.ts';
-import { isWalkableCell, stepFacing, type Facing } from './walk.ts';
+import { heroKeyOf, heroPortrait, heroSheet } from './heroes.ts';
+import { findWalkPath, isWalkableCell, stepFacing, type Facing, type GridPoint } from './walk.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -34,11 +35,13 @@ type State = {
   chat: { name: string; text: string; at: number }[];
   bosses: BossState[];
   soulPassive?: SoulPassive;
+  skills: SkillView[];
+  moveBounds?: { min: number; max: number };
   socket?: WebSocket | undefined;
 };
 
-const state: State = { regions: [], roster: [], chat: [], bosses: [] };
-let soul: Soul = 'gold';
+const state: State = { regions: [], roster: [], chat: [], bosses: [], skills: [] };
+let soul: Soul = 'xuanyu';
 
 const SESSION_KEY = 'longshen.session.v1';
 const HELP_KEY = 'longshen.help.seen';
@@ -120,19 +123,58 @@ const walkTimers = new Map<string, number>();
 
 /* ------------------------------ 登录 ------------------------------ */
 
-const soulButtons = document.querySelectorAll<HTMLButtonElement>('[data-soul]');
+const heroBox = $('heroes');
+for (const key of HERO_KEYS) {
+  const meta = HERO_META[key];
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'hero';
+  button.dataset.soul = key;
+  button.title = meta.hint;
+  button.setAttribute('aria-pressed', 'false');
+  const img = document.createElement('img');
+  img.src = heroPortrait(key);
+  img.alt = '';
+  img.loading = 'lazy';
+  const name = document.createElement('span');
+  name.className = 'hn';
+  name.textContent = meta.name;
+  const epithet = document.createElement('span');
+  epithet.className = 'he';
+  epithet.textContent = meta.epithet;
+  button.append(img, name, epithet);
+  heroBox.appendChild(button);
+}
+const soulButtons = heroBox.querySelectorAll<HTMLButtonElement>('[data-soul]');
+
+function syncHeroButtons(active: HTMLButtonElement | undefined): void {
+  soulButtons.forEach((item) => {
+    const on = item === active;
+    item.classList.toggle('on', on);
+    item.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function heroButtonFor(soulKey: Soul): HTMLButtonElement | undefined {
+  const hero = heroKeyOf(soulKey);
+  return [...soulButtons].find((item) => item.dataset.soul === hero);
+}
+
+function heroHint(soulKey: Soul): string {
+  const meta = HERO_META[heroKeyOf(soulKey)];
+  return `${meta.name} · ${meta.hint}`;
+}
+
 soulButtons.forEach((button) => {
   button.addEventListener('click', () => {
     const picked = SoulSchema.safeParse(button.dataset.soul);
     if (picked.success) soul = picked.data;
-    soulButtons.forEach((item) => {
-      item.classList.toggle('on', item === button);
-      item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
-    });
-    const hint = button.dataset.hint;
-    if (hint !== undefined) $('soulhint').textContent = hint;
+    syncHeroButtons(button);
+    $('soulhint').textContent = heroHint(soul);
   });
 });
+syncHeroButtons(heroButtonFor(soul));
+$('soulhint').textContent = heroHint(soul);
 
 $('enter').addEventListener('click', () => {
   const name = ($('name') as HTMLInputElement).value.trim();
@@ -188,6 +230,7 @@ function connect(sess: SessionInfo): void {
   socket.addEventListener('close', () => {
     if (serial !== socketSerial) return;
     state.socket = undefined;
+    stopWalk();
     if (reconnectStopped) return;
     toast('与服务器的连接已断开，正在重连…');
     scheduleReconnect();
@@ -202,11 +245,14 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
     case 'welcome':
       state.self = message.self;
       state.soulPassive = message.soulPassive;
+      state.skills = message.skills;
+      state.moveBounds = message.moveBounds;
       state.regions = message.regions;
       state.teleport = message.teleport;
       state.roster = message.roster;
       state.chat = message.chat;
       state.bosses = message.bosses;
+      stopWalk();
       session = { name: message.self.name, soul: message.self.soul, token: message.token };
       saveStoredSession({ name: message.self.name, soul: message.self.soul, token: message.token });
       reconnectStopped = false;
@@ -222,12 +268,20 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       $('tip').textContent = '';
       $('soulpassive').textContent = message.soulPassive.label;
       $('soulpassive').title = message.soulPassive.desc;
+      {
+        const heroMeta = HERO_META[message.self.hero];
+        const portrait = $('hportrait') as HTMLImageElement;
+        portrait.src = heroPortrait(message.self.hero);
+        portrait.alt = `${heroMeta.name} 头像`;
+        portrait.title = `${heroMeta.name} · ${heroMeta.epithet}`;
+      }
       renderChatAll();
       render();
       buildHub();
       maybeOpenHelp();
       break;
     case 'state':
+      if (state.self && state.self.region !== message.self.region) stopWalk();
       state.self = message.self;
       syncCooldowns(message.self.cooldowns);
       render();
@@ -245,6 +299,14 @@ function handle(message: ReturnType<typeof parseServerMessage>): void {
       toast(message.text, message.level);
       break;
     case 'boss':
+      {
+        const previous = state.bosses.find((boss) => boss.region === message.boss.region);
+        if (previous?.dead && !message.boss.dead) {
+          toast(`【${message.boss.name}】再度降临！`, 'success');
+        } else if (previous && !previous.enraged && message.boss.enraged) {
+          toast(`【${message.boss.name}】进入狂暴！对其伤害 +20%`, 'danger');
+        }
+      }
       if (state.bosses.some((boss) => boss.region === message.boss.region)) {
         state.bosses = state.bosses.map((boss) => (boss.region === message.boss.region ? message.boss : boss));
       } else {
@@ -309,6 +371,7 @@ function render(): void {
   $('rdesc').textContent = region.desc;
   renderSpots(region);
   renderActions(region);
+  renderSkills();
   renderBoss();
   renderRoster();
   renderMarkers();
@@ -345,6 +408,63 @@ function updateActionButtons(): void {
       button.textContent = base;
       button.title = '';
     }
+  }
+}
+
+const skillButtons = new Map<SkillId, HTMLButtonElement>();
+
+function renderSkills(): void {
+  const box = $('skills');
+  const sect = $('skillsect');
+  const self = state.self;
+  box.innerHTML = '';
+  skillButtons.clear();
+  if (!self || state.skills.length === 0) {
+    sect.hidden = true;
+    return;
+  }
+  sect.hidden = false;
+  for (const skill of state.skills) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.addEventListener('click', () => send({ type: 'skill', skill: skill.id }));
+    skillButtons.set(skill.id, button);
+    box.appendChild(button);
+  }
+  updateSkillButtons();
+}
+
+/** 魂技按钮：未解锁 / 冷却 / 魂力不足 → 置灰并写明原因；可用时显示消耗。 */
+function updateSkillButtons(): void {
+  const self = state.self;
+  if (!self) return;
+  for (const skill of state.skills) {
+    const button = skillButtons.get(skill.id);
+    if (!button) continue;
+    if (self.level < skill.unlockLevel) {
+      button.disabled = true;
+      button.classList.add('locked');
+      button.textContent = `${skill.name} · ${skill.unlockLevel} 级解锁`;
+      button.title = `${skill.desc}（${skill.unlockLevel} 级解锁）`;
+      continue;
+    }
+    button.classList.remove('locked');
+    const left = cooldownLeft(skill.id);
+    if (left > 0) {
+      button.disabled = true;
+      button.textContent = `${skill.name} · ${Math.ceil(left / 1000)}s`;
+      button.title = `${skill.desc}（冷却中）`;
+      continue;
+    }
+    if (self.exp < skill.cost) {
+      button.disabled = true;
+      button.textContent = `${skill.name} · 需 ${skill.cost} 魂力`;
+      button.title = `${skill.desc}（魂力不足：需要 ${skill.cost}）`;
+      continue;
+    }
+    button.disabled = false;
+    button.textContent = `${skill.name} · ${skill.cost} 魂力`;
+    button.title = `${skill.desc}（冷却 ${Math.round(skill.cooldownMs / 1000)} 秒）`;
   }
 }
 
@@ -394,14 +514,30 @@ function renderBoss(): void {
   }
   bar.hidden = false;
   bar.classList.toggle('dead', boss.dead);
+  bar.classList.toggle('enraged', !boss.dead && boss.enraged);
   $('bossname').textContent = boss.name;
   $('bosssub').textContent = boss.title;
   $('bosshplabel').textContent = `${boss.name} HP`;
   $('bosssprite').style.backgroundImage = `url("${bossSheet(boss.region)}")`;
   const percent = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
   $('bosshp').textContent = boss.dead ? '已退潮' : `${percent}%`;
-  $('bossstate').textContent = boss.dead ? '已退潮 · 等待再临' : '降临中';
+  $('bossstate').textContent = boss.dead
+    ? (boss.killer ? `已退潮 · ${boss.killer} 击败` : '已退潮 · 等待再临')
+    : boss.enraged ? '狂暴 · 伤害 +20%' : '降临中';
   $('bossfill').style.width = `${percent}%`;
+  const board = $('bossboard');
+  board.innerHTML = '';
+  if (boss.damageBoard.length === 0) {
+    board.hidden = true;
+    return;
+  }
+  board.hidden = false;
+  for (const [index, row] of boss.damageBoard.entries()) {
+    const item = document.createElement('span');
+    item.className = 'brow';
+    item.textContent = `${index + 1}. ${row.name} · ${row.damage}`;
+    board.appendChild(item);
+  }
 }
 
 /** 受到攻击时给 Boss 立绘一个受击抖动。 */
@@ -473,6 +609,7 @@ function renderMarkers(): void {
     marker.style.top = `${offsetY + entry.y * image.height}px`;
     const avatar = document.createElement('div');
     avatar.className = 'avatar';
+    avatar.style.backgroundImage = `url("${heroSheet(entry.hero)}")`;
     const tag = document.createElement('div');
     tag.className = 'tag';
     tag.textContent = entry.name;
@@ -595,6 +732,59 @@ $('hub').addEventListener('click', (event) => {
   if (event.target === $('hub')) $('hub').classList.remove('on');
 });
 
+/* ------------------------------ 寻路行走 ------------------------------ */
+
+const WALK_STEP_MS = 260;
+let walkQueue: GridPoint[] = [];
+let walkTimer: number | undefined;
+
+function stopWalk(): void {
+  if (walkTimer !== undefined) {
+    window.clearTimeout(walkTimer);
+    walkTimer = undefined;
+  }
+  walkQueue = [];
+}
+
+function myPosition(): GridPoint | null {
+  const self = state.self;
+  if (!self) return null;
+  const me = state.roster.find((entry) => entry.name === self.name);
+  return me ? { x: me.x, y: me.y } : { x: self.x, y: self.y };
+}
+
+function advanceWalk(): void {
+  walkTimer = undefined;
+  const next = walkQueue.shift();
+  if (!next) return;
+  send({ type: 'move', x: next.x, y: next.y });
+  if (walkQueue.length > 0) {
+    walkTimer = window.setTimeout(advanceWalk, WALK_STEP_MS);
+  }
+}
+
+/** 点击地图 → 在可行走网格上寻路，沿格心逐格发 move（前端表现节奏，服务端仍逐格校验）。 */
+function walkTo(target: GridPoint): void {
+  const region = currentRegion();
+  const me = myPosition();
+  const bounds = state.moveBounds;
+  if (!region || !me || !bounds) return;
+  const path = findWalkPath(region.walkable, me, target, bounds);
+  stopWalk();
+  if (path === null) {
+    toast('那里走不过去：水域、岩浆与云海会挡住去路。');
+    return;
+  }
+  if (path.length === 0) {
+    const x = Math.min(bounds.max, Math.max(bounds.min, target.x));
+    const y = Math.min(bounds.max, Math.max(bounds.min, target.y));
+    send({ type: 'move', x, y });
+    return;
+  }
+  walkQueue = path;
+  advanceWalk();
+}
+
 /* ------------------------------ 输入 ------------------------------ */
 
 function send(payload: unknown): void {
@@ -629,12 +819,15 @@ function sendChat(): void {
     toast('那里走不过去：水域、岩浆与云海会挡住去路。');
     return;
   }
-  send({ type: 'move', x, y });
+  walkTo({ x, y });
 });
 
 ($('zoneimg') as HTMLImageElement).addEventListener('load', renderMarkers);
 
-window.setInterval(updateActionButtons, 500);
+window.setInterval(() => {
+  updateActionButtons();
+  updateSkillButtons();
+}, 500);
 
 // 页面打开时：有上次的登录凭据就自动恢复会话，否则停在登录界面
 const storedSession = loadStoredSession();
@@ -642,12 +835,8 @@ if (storedSession) {
   session = storedSession;
   ($('name') as HTMLInputElement).value = storedSession.name;
   soul = storedSession.soul;
-  const picked = document.querySelector<HTMLButtonElement>(`[data-soul="${storedSession.soul}"]`);
-  if (picked) {
-    soulButtons.forEach((item) => item.classList.toggle('on', item === picked));
-    const hint = picked.dataset.hint;
-    if (hint !== undefined) $('soulhint').textContent = hint;
-  }
+  syncHeroButtons(heroButtonFor(storedSession.soul));
+  $('soulhint').textContent = heroHint(storedSession.soul);
   $('tip').textContent = '正在恢复上次的魂师身份…';
   connect(storedSession);
 }

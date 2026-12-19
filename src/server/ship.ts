@@ -5,19 +5,20 @@
  * - 身份只存 WebSocket attachment，实例字段在休眠唤醒后会重置。
  */
 import type {
-  ActionKey, BossRecord, ChatEntry, ErrorCode, PlayerRecord, RegionKey, ServerMessage,
+  ActionKey, BossRecord, ChatEntry, ErrorCode, PlayerRecord, RegionKey, ServerMessage, SkillId,
 } from '../contract.ts';
 import {
   BossRecordSchema, ChatEntrySchema, ClientMessageSchema, ConnectionSchema,
   PlayerRecordSchema, RegionKeySchema,
 } from '../contract.ts';
 import { appLogger } from './log.ts';
+import type { BossOutcome } from './game.ts';
 import {
-  clampChat, clampName, createPlayer, doAction, hitBoss, makeBoss, move,
-  settle, settleBoss, teleport,
+  clampChat, clampName, createPlayer, doAction, hitBoss, makeBoss, move, settle, settleBoss,
+  teleport, useSkill,
 } from './game.ts';
-import { LIMITS, REGIONS, TELEPORT } from './game-data.ts';
-import { bossState, rosterEntry, selfState, soulPassiveView } from './view.ts';
+import { BOSSES, LIMITS, MOVE_BOUNDS, REGIONS, TELEPORT } from './game-data.ts';
+import { bossState, rosterEntry, selfState, skillViews, soulPassiveView } from './view.ts';
 
 export type ShipEnv = {
   SHIPS: DurableObjectNamespace;
@@ -124,14 +125,27 @@ export class Ship implements DurableObject {
   }
 
   /** 每区一个 Boss：key 为 `boss:<region>`；`boss` 旧键仅作为深渊圣君的存档迁移来源。 */
-  private async loadBoss(region: RegionKey, now: number): Promise<BossRecord> {
+  private async loadBoss(region: RegionKey, now: number): Promise<{ boss: BossRecord; revived: boolean }> {
     let raw = await this.state.storage.get<unknown>(`${BOSS_KEY}:${region}`);
     if (raw === undefined && region === 'abyss') {
       raw = await this.state.storage.get<unknown>(BOSS_KEY);
     }
     const parsed = BossRecordSchema.safeParse(raw);
     const boss = parsed.success ? parsed.data : makeBoss(region, now);
-    return settleBoss(region, boss, now);
+    const settled = settleBoss(region, boss, now);
+    return { boss: settled, revived: boss.dead && !settled.dead };
+  }
+
+  /** 系统播报：写入聊天记录并广播（全舰可见）。 */
+  private async pushSystemChat(text: string, now: number): Promise<void> {
+    const entry: ChatEntry = { name: '系统', text, at: now };
+    const history = await this.loadChat();
+    history.push(entry);
+    while (history.length > LIMITS.chatHistory) history.shift();
+    await this.state.storage.put(CHAT_KEY, history);
+    for (const session of this.sessions.values()) {
+      this.send(session.socket, { type: 'chat', entry });
+    }
   }
 
   private async broadcastRoster(): Promise<void> {
@@ -177,6 +191,8 @@ export class Ship implements DurableObject {
         return this.onAction(socket, connection.name, message.action, now, rng);
       case 'teleport':
         return this.onTeleport(socket, connection.name, message.region, now, rng);
+      case 'skill':
+        return this.onSkill(socket, connection.name, message.skill, now, rng);
     }
   }
 
@@ -208,9 +224,10 @@ export class Ship implements DurableObject {
     socket.serializeAttachment({ name, lastChatAt: 0 });
     this.sessions.set(name, { name, socket });
 
-    const bosses = await Promise.all(
-      REGIONS.map(async (region) => bossState(region.key, await this.loadBoss(region.key, now))),
+    const loaded = await Promise.all(
+      REGIONS.map(async (region) => ({ region, ...(await this.loadBoss(region.key, now)) })),
     );
+    const bosses = loaded.map(({ region, boss }) => bossState(region.key, boss));
     const chat = await this.loadChat();
     const records = await this.loadAll();
     const roster = records.map((entry) => rosterEntry(entry, this.sessions.has(entry.name)));
@@ -220,6 +237,8 @@ export class Ship implements DurableObject {
       self: selfState(record, now),
       token: sessionToken,
       soulPassive: soulPassiveView(record.soul),
+      skills: skillViews(record.soul),
+      moveBounds: { min: MOVE_BOUNDS.min, max: MOVE_BOUNDS.max },
       regions: [...REGIONS],
       teleport: TELEPORT,
       roster,
@@ -281,19 +300,7 @@ export class Ship implements DurableObject {
     const settled = settle(existing, now, rng);
 
     if (action === 'boss') {
-      const region = settled.region;
-      const boss = await this.loadBoss(region, now);
-      const outcome = hitBoss(settled, boss, now, rng);
-      if (outcome.code) {
-        return this.error(socket, outcome.code, outcome.notice?.text ?? '无法攻击。');
-      }
-      await this.state.storage.put(`${BOSS_KEY}:${region}`, outcome.boss);
-      await this.saveRecord(outcome.record);
-      this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
-      for (const session of this.sessions.values()) {
-        this.send(session.socket, { type: 'boss', boss: bossState(region, outcome.boss) });
-      }
-      if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
+      await this.bossStrike(socket, name, settled, now, (record, boss) => hitBoss(record, boss, now, rng));
       return;
     }
 
@@ -304,6 +311,58 @@ export class Ship implements DurableObject {
     await this.saveRecord(outcome.record);
     this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
     if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
+    await this.broadcastRoster();
+  }
+
+  private async onSkill(
+    socket: WebSocket,
+    name: string,
+    skill: SkillId,
+    now: number,
+    rng: () => number,
+  ): Promise<void> {
+    const existing = await this.loadRecord(name);
+    if (!existing) return this.error(socket, 'NOT_LOGGED_IN', '存档不存在。');
+    const settled = settle(existing, now, rng);
+    await this.bossStrike(socket, name, settled, now, (record, boss) => useSkill(record, skill, boss, now, rng));
+  }
+
+  /**
+   * Boss 出手统一流程（普攻 / 魂技）：
+   * 惰性重生播报 → 纯逻辑结算 → 存档 + state + boss 广播 + 通知 → 击杀播报/最后一击 → roster。
+   */
+  private async bossStrike(
+    socket: WebSocket,
+    name: string,
+    settled: PlayerRecord,
+    now: number,
+    strike: (record: PlayerRecord, boss: BossRecord) => BossOutcome,
+  ): Promise<void> {
+    const region = settled.region;
+    const { boss, revived } = await this.loadBoss(region, now);
+    if (revived) {
+      await this.pushSystemChat(`【全舰播报】${BOSSES[region].name} 再度降临！`, now);
+    }
+    const outcome = strike(settled, boss);
+    if (outcome.code) {
+      return this.error(socket, outcome.code, outcome.notice?.text ?? '无法攻击。');
+    }
+    await this.state.storage.put(`${BOSS_KEY}:${region}`, outcome.boss);
+    await this.saveRecord(outcome.record);
+    this.send(socket, { type: 'state', self: selfState(outcome.record, now) });
+    for (const session of this.sessions.values()) {
+      this.send(session.socket, { type: 'boss', boss: bossState(region, outcome.boss) });
+    }
+    if (outcome.notice) this.send(socket, { type: 'notify', ...outcome.notice });
+    if (outcome.boss.dead && !boss.dead) {
+      const text = `【全舰播报】${name} 击败了${BOSSES[region].name}！`;
+      await this.pushSystemChat(text, now);
+      for (const session of this.sessions.values()) {
+        if (session.name !== name) {
+          this.send(session.socket, { type: 'notify', level: 'success', text });
+        }
+      }
+    }
     await this.broadcastRoster();
   }
 

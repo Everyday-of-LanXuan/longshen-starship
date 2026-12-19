@@ -22,13 +22,9 @@
       <p class="sub">DOULUO WORLD · 斗罗世界</p>
       <label for="name">魂师名讳</label>
       <input id="name" maxlength="10" autocomplete="off" placeholder="输入你的名字" />
-      <label>武魂</label>
-      <div class="souls" id="souls" role="group" aria-label="武魂">
-        <button type="button" data-soul="gold" aria-pressed="true" data-hint="金纹 · 生生不息：静心修炼收益更高" class="on">金纹蓝银草</button>
-        <button type="button" data-soul="silver" aria-pressed="false" data-hint="银纹 · 聚财：魂币奖励更多">银纹蓝银草</button>
-        <button type="button" data-soul="twin" aria-pressed="false" data-hint="双生 · 共鸣：行动与 Boss 魂力收益更高">双生</button>
-      </div>
-      <p class="soulhint" id="soulhint">金纹 · 生生不息：静心修炼收益更高</p>
+      <label id="herolabel">本命魂师</label>
+      <div class="heroes" id="heroes" role="group" aria-labelledby="herolabel"></div>
+      <p class="soulhint" id="soulhint"></p>
       <button type="button" id="enter">进 入 斗 罗 世 界</button>
       <p class="tip" id="tip"></p>
       <p class="foot">非商业同人作品 · 原著《斗罗大陆IV 终极斗罗》© 唐家三少</p>
@@ -40,7 +36,7 @@
       <span class="brand">龙神星舰</span>
       <span class="badge">斗罗世界 · 01 服</span>
       <span class="who">
-        <img class="hportrait" src="/art/xuanyu-portrait.png" alt="" />
+        <img class="hportrait" id="hportrait" src="/art/xuanyu-portrait.png" alt="" />
         <span class="nm" id="hname">—</span>
         <span class="lv" id="hlv">魂士 1 级</span>
         <span class="expwrap"><span id="hexp">0 / 0</span><i id="hbar"></i></span>
@@ -76,11 +72,17 @@
             </div>
             <div class="lab"><span id="bosshplabel">世界 Boss HP</span><span id="bosshp">100%</span></div>
             <div class="bar"><i id="bossfill"></i></div>
+            <div class="bossboard" id="bossboard" hidden aria-live="polite"></div>
           </div>
         </section>
         <section class="sect">
           <h3>行动</h3>
           <div class="acts" id="acts"></div>
+        </section>
+        <section class="sect" id="skillsect" hidden>
+          <h3>魂技</h3>
+          <div class="skills" id="skills"></div>
+          <p class="skillhint">魂技只在当前区域的世界 Boss 战里施放：消耗魂力（exp）、各自冷却；10 级解锁第二魂技。</p>
         </section>
         <section class="sect"><h3>同区魂师</h3></section>
         <div id="onlineList"></div>
@@ -116,7 +118,7 @@
       <div class="helpgrid">
         <section>
           <h4>怎么玩</h4>
-          <p>输入魂师名讳、选一座武魂（被动各不相同）后进入。点地图空地可以走过去——水域、岩浆与云海过不去；同区魂师以像素小人显示。</p>
+          <p>输入魂师名讳、选一位本命魂师（史莱克七怪：形象、被动与魂技各不相同）后进入。点地图空地会沿可行走格逐格寻路走过去——水域、岩浆与云海过不去；同区魂师以各自像素小人显示。</p>
         </section>
         <section>
           <h4>行动与冷却</h4>
@@ -128,11 +130,15 @@
         </section>
         <section>
           <h4>世界 Boss</h4>
-          <p>十区各有一位 Boss，地图上有立绘、右侧有血条。走到对应区域点「挑战…」即可出手；Boss 退潮后要等重生。Boss 奖励会吃武魂被动加成。</p>
+          <p>十区各有一位 Boss，地图上有立绘、右侧有血条。点「挑战…」普攻，或施放魂技；Boss 血量 ≤ 50% 进入狂暴（玩家伤害 +20%）。右侧有本轮伤害榜，最后一击有额外奖励；击败后全舰播报并等待重生。</p>
+        </section>
+        <section>
+          <h4>魂技</h4>
+          <p>每位本命魂师有两个代表魂技（1 级 / 10 级解锁）。施放消耗魂力（exp）并进入各自冷却；魂技只在当前区域的世界 Boss 战里可用，伤害同样吃被动与狂暴倍率。旧存档的金纹 / 银纹 / 双生被动继续有效（形象为蓝轩宇）。</p>
         </section>
         <section>
           <h4>武魂被动</h4>
-          <p>金纹：静心修炼更快；银纹：魂币奖励更多；双生：行动与 Boss 魂力更高。登录后顶栏会显示当前被动，鼠标悬停可看完整说明。</p>
+          <p>蓝轩宇·龙神血脉、白秀秀·冰潮、蓝梦琴·冰雪、钱磊·召唤金钱、刘锋·疾风、原恩辉辉·精灵亲和、唐雨格·五行轮转。登录后顶栏会显示当前被动，鼠标悬停可看完整说明。</p>
         </section>
         <section>
           <h4>断线与恢复</h4>

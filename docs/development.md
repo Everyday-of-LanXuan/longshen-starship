@@ -20,16 +20,17 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 
 上行（客户端 → 服务端，`ClientMessageSchema` 严格对象）：
 
-- `{ type: 'login', name, soul, token? }`（`token` 可选：首次登录不需要；重连/再登录时必须带 `welcome` 下发的令牌）
+- `{ type: 'login', name, soul, token? }`（`soul` = 本命魂师/武魂 key：七怪键或旧档 gold/silver/twin；`token` 可选：首次登录不需要，重连/再登录时必须带 `welcome` 下发的令牌）
 - `{ type: 'move', x, y }`
 - `{ type: 'chat', text }`
 - `{ type: 'action', action }`（cultivate / mission / hunt / explore / rest / boss / arena / shop）
 - `{ type: 'teleport', region }`
+- `{ type: 'skill', skill }`（`SkillId`；只有当前区域 Boss 战可用）
 
-下行：`welcome`（带 `token`、`soulPassive`、`bosses`、`regions`、`self` 等）、`state`、`roster`、`chat`、`notify`、`boss`、`error`。
+下行：`welcome`（带 `token`、`soulPassive`、`skills`、`moveBounds`、`bosses`、`regions`、`self` 等）、`state`、`roster`、`chat`、`notify`、`boss`、`error`。
 前端统一经 `parseServerMessage()` 校验，失败丢弃。
 
-错误码新增 `BAD_TOKEN`：同名存档已设令牌但本次登录令牌不匹配时返回。
+错误码：`BAD_TOKEN`（同名存档已设令牌但本次登录令牌不匹配）、`SKILL_LOCKED`（魂技未解锁/非本命魂师魂技）、`NO_SOUL_POWER`（魂力不足）等。
 
 ## 结算模型
 
@@ -53,6 +54,42 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
   收益四舍五入；展示文案经 `welcome.soulPassive` 下发（`view.ts` 的 `soulPassiveView`，不含倍率），登录页提示为定性文案。
 - 区域门槛：`REGIONS[].minLevel`（`RegionView.minLevel`，1–12）。`teleport()` 先校验等级，不足返回 `NEED_LEVEL` 且不扣费；`lv` 文案同步改为「N 级起」并显示在区域标签里，传送阵热区 `title` 带 `lv`。
 - 休息冷却：`ACTIONS.rest.cooldownMs` 由 0 改为 `30_000`（修掉无限刷魂币的漏洞）；由 `doAction` 的冷却校验与单测守住。
+
+## 七怪本命魂师、魂技、多人 Boss 与寻路（P4）
+
+### 本命魂师（登录选七怪）
+
+- `SoulSchema` 从 3 个旧武魂键扩展为 10 个：`gold` / `silver` / `twin`（旧档）+ 七怪 `xuanyu` / `baixiu` / `lanmeng` / `qianlei` / `liufeng` / `yuanen` / `tangyu`；`PlayerRecord.soul` 直接存本命魂师 key（旧档无需迁移）。
+- `heroOf(soul)`（game-data）→ `HeroKey`：七怪键即自身，旧档三键归 `xuanyu`。`SelfState.hero`、`RosterEntry.hero` 下发；客户端 `src/client/heroes.ts` 的 `heroSheet/heroPortrait` 决定 `/art/xuanyu-walk.png` 或 `/art/seven/<hero>-walk.png` 与头像。
+- `SOUL_PASSIVES` 新增 7 条（数值只在 game-data）：
+  - 蓝轩宇·龙神血脉：修炼/行动魂力 ×1.06；
+  - 白秀秀·冰潮：Boss 伤害 ×1.12（`bossDamageMul`）；
+  - 蓝梦琴·冰雪：行动/Boss 出手冷却 ×0.88（`cooldownMul`）；
+  - 钱磊·召唤金钱：魂币 ×1.18；
+  - 刘锋·疾风：行动/Boss 魂力 ×1.12；
+  - 原恩辉辉·精灵亲和：修炼 ×1.14；
+  - 唐雨格·五行轮转：行动/Boss 魂力 ×1.08 + 魂币 ×1.08。
+- 登录页由 `HERO_KEYS` / `HERO_META` 生成 7 张卡片（`#heroes`，`aria-pressed` 随选中同步）；旧会话自动登录时自动选中蓝轩宇。`soulhint` 为定性提示，精确说明仍由 `welcome.soulPassive` 下发。
+
+### 魂技
+
+- `SKILLS`（game-data）：`Record<HeroKey, readonly SkillSpec[]>`，每位 2 个（1 级 / 10 级解锁，共 14 个 `SkillId`）；`SkillSpec` = `cost`（消耗 exp）+ `cooldownMs` + `damageBase/damagePerLevel/damageSpread`；`SKILL_BY_ID` 反查。
+- welcome 下发 `skills: SkillView[]`（不含伤害数值）；上行 `{type:'skill', skill}` → `ship.onSkill` → `bossStrike`（与普攻统一流程）。
+- 纯逻辑 `useSkill(record, skillId, boss, now, rng)`（game.ts）：校验归属 → 解锁等级 → 冷却 → Boss 是否降临时 → 魂力 ≥ cost；扣 exp、写 `cooldowns[skillId]`、`stats.bossHits+1`，伤害走 `strikeBoss`（含 `bossDamageMul`、狂暴倍率）；击杀照常发奖励 + 最后一击奖励。
+- 前端 `#skillsect`：`renderSkills/updateSkillButtons` 显示 未解锁 `N 级解锁` / 魂力不足 `需 N 魂力` / 冷却 `Ns` / 可用 `N 魂力`；500ms ticker 同时刷新行动与魂技按钮。
+
+### 多人 Boss 深化
+
+- `BossRecord` 加 `damage?: Record<name, number>`、`killer?: string`；`BossState` 加 `enraged`、`damageBoard`（降序前 `BOSS_DAMAGE_BOARD_SIZE=5`）、`killer?`，由 `view.bossState` 计算。
+- `strikeBoss` 统一：伤害 = `round(raw × bossDamageMul × (狂暴 ? BOSS_ENRAGE_DAMAGE_MUL : 1))`；`enraged` 条件 `hp / maxHp <= BOSS_ENRAGE_RATIO(0.5)`；`applied = min(damage, hp)` 累计进 `damage[name]`；击杀写 `killer`、`respawnAt`，奖励 = 基础奖励×被动 + `BOSS_FINISH_BONUS`（25 exp / 20 魂币，各吃 actionExpMul / crystalMul）。
+- `settleBoss()` 重生时丢弃 `damage/killer`；`loadBoss()` 返回 `{boss, revived}`；`bossStrike` 遇到 `revived` 播报「XX 再度降临」，击杀时 `pushSystemChat('【全舰播报】…击败了…')`（写入聊天历史并广播）+ 对其他在线者发 `notify`；`onAction('boss')` 与 `onSkill` 共用 `bossStrike`，结束后 `broadcastRoster()`。
+- 前端：`#bossboard` 伤害榜；`#bossbar.enraged` 高亮 + 状态「狂暴 · 伤害 +20%」；`boss` 消息检测 倒地→复活 / →狂暴 并 toast；死亡状态显示「已退潮 · <killer> 击败」。
+
+### 寻路 + 逐格行走
+
+- `src/client/walk.ts` 新增 `findWalkPath(walkable, from, to, bounds)`：32×22 网格 BFS（四方向），返回起点格之外的逐格中心点；`[]` = 同格，`null` = 不可达。终点先夹到 `moveBounds`（welcome 下发，来自 `MOVE_BOUNDS`）；只允许中心落在边界内的格（避免服务端 clamp 改变落格）。
+- `main.ts` 的 `walkTo()`：点击 → BFS → 每 `WALK_STEP_MS=260ms` 发一次 `{type:'move'}`（逐格；服务端逐格校验、落库、广播）；同格轻点直接 move；中途点击重算路径；传送/换区/断线调用 `stopWalk()`；`.marker` 过渡 0.26s 配合走路动画。
+- 服务端 `move()` 仍校验目标必须可行走（e2e 直接 move 仍兼容）。
 
 ## 扩展一个区域
 
@@ -128,7 +165,7 @@ WebSocket 连接、玩家状态与聊天记录都在 DO 内。
 - **玩法说明弹窗**：`public/index.html` 的 `#help`（角色/行动冷却/传送阵/世界 Boss/武魂被动/断线恢复）；首次登录自动弹出（`localStorage['longshen.help.seen']`），之后点顶栏 `?` 重看；支持 Esc、点遮罩、关闭按钮，关闭后焦点归还触发按钮。
 - **分享与品牌**：`tools/art/gen_branding.py` 生成 `public/favicon.png`、`apple-touch-icon.png`、`art/og-cover.png`；`index.html` 增加 description / theme-color / icon / og / twitter 元信息。
 - **Boss 地图立绘**：`BOSS_SPOTS` 调整（forest 移到魂兽祭坛、swamp 移到古墓群、volcano 保留火灵祭坛等）；地图立绘由 144×192 缩为 **96×128**（`boss-idle-map`，面板仍 2× 144×192），并压到小人与标签之下（`.bossmarker z-index:1` / `.marker z-index:2`）。
-- **无障碍与动效**：`zoneimg` 的 alt 随区域更新（`X区域地图`）；武魂按钮 `aria-pressed`、武魂组 `role=group/aria-label`、传送热点 `aria-label=区域名（等级）`、聊天输入 `aria-label`、help/hub `role=dialog`；`:focus-visible` 金色焦点环；`prefers-reduced-motion` 下停用走路/Boss 待机/受击动画与位移过渡。
+- **无障碍与动效**：`zoneimg` 的 alt 随区域更新（`X区域地图`）；本命魂师卡片 `aria-pressed`、组 `role=group/aria-label=本命魂师`、传送热点 `aria-label=区域名（等级）`、聊天输入 `aria-label`、help/hub `role=dialog`；`:focus-visible` 金色焦点环；`prefers-reduced-motion` 下停用走路/Boss 待机/受击动画与位移过渡。
 - 测试新增：可行走网格长度、出生点可走、海面 / 岩浆阻挡、传送落点 = `SPAWNS`（共 21 项）。
 
 ## 本地检查
@@ -151,8 +188,8 @@ node test/e2e.mjs http://127.0.0.1:8787
 
 - **命名**：原 `sky` 区「天空之城」改名 **「永恒之城」**（与史莱克城内的「天空之城」地标区分开）。改动点：`REGIONS.sky.name` / `spots[0]`、`BOSSES.sky.title`、`sky.png` 烘焙标题（`tools/map/patch_sky_title.py` 原位重绘为「永恒之城」）、Boss 图鉴 META、`sky.webp`。史莱克城里的「天空之城」地标保持不变。
 - **测试覆盖**：
-  - `test/game.test.ts`：数值、回放、Boss、等级门槛、武魂被动、行走网格、资源存在性（含七怪像素）、命名等（24 项）。
-  - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing` 朝向判定、`isWalkableCell` 取格/边界/水域阻挡）2 项；`pnpm test` 同时跑两份（共 26 项）。
+  - `test/game.test.ts`：数值、回放、Boss（伤害榜/狂暴/最后一击）、等级门槛、武魂/七怪被动、魂技、行走网格、资源存在性、命名等（28 项）。
+  - `test/walk.test.ts`：前端纯逻辑 `src/client/walk.ts`（`stepFacing`、`isWalkableCell`、`findWalkPath` 寻路/绕障/不可达）4 项；`pnpm test` 同时跑两份（共 32 项）。
   - `test/e2e.mjs`：双客户端冒烟——令牌/武魂被动/十区 Boss → roster 广播 → 世界频道 → 移动 → 攻 Boss 双端 boss 广播 → 传送 → 错误令牌 → 带令牌重连恢复坐标。
 - **资源**：`tools/map/gen_webp.py` 把地图源图 PNG 转无损 WebP（总计约 394KB → 134KB，约 34%），`game-data.ts` 的 `img` / `hubImage` 指向 `.webp`；PNG 作为源图保留给生成器。传送阵大图 `#hubimg` 改为 `loading="lazy"` + 首次打开传送阵时才设 `src`。
 - **安全头**：`public/_headers`（Workers Static Assets）设置 CSP、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`COOP`；`/art/*` 单独放宽内联样式脚本（图鉴页自包含），并给 `/map/*`、`/art/*` 加 `Cache-Control`。`public/robots.txt` 一并补上。
